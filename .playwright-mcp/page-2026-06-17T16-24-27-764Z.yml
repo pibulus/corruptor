@@ -1,0 +1,48 @@
+- generic [ref=e2]:
+  - link "Skip to content" [ref=e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=e4]:
+    - main [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - img
+          - img
+          - button "Corruptor — choose a file to wreck" [ref=e8] [cursor=pointer]:
+            - generic:
+              - img
+        - heading "Corruptor" [level=1] [ref=e10]:
+          - generic [ref=e11]:
+            - generic [ref=e12]: C
+            - generic [ref=e13]: o
+            - generic [ref=e14]: r
+            - generic [ref=e15]: r
+            - generic [ref=e16]: u
+            - generic [ref=e17]: p
+            - generic [ref=e18]: t
+            - generic [ref=e19]: o
+            - generic [ref=e20]: r
+          - generic [ref=e22]: .app
+        - paragraph [ref=e23]: Drag anything in. It comes out wrong. No settings, no mercy.
+        - generic [ref=e24]:
+          - button "Choose files to wreck" [ref=e25]
+          - generic:
+            - generic: drop a copy of something
+            - generic: make it worse
+        - generic [ref=e26]:
+          - generic [ref=e27]: chaos — gentle wonk ←——→ total annihilation
+          - slider "Chaos amount" [ref=e28] [cursor=pointer]: "35"
+          - generic [ref=e29]:
+            - generic [ref=e30]: ███░░░░░░░░░
+            - button "🎲 re-curse" [disabled] [ref=e31]
+    - contentinfo [ref=e32]:
+      - generic [ref=e33]:
+        - generic [ref=e34]:
+          - generic [ref=e35]: © 2026 Corruptor
+          - generic [ref=e36]: •
+          - generic [ref=e37]: Melbourne
+        - navigation "Corruptor footer" [ref=e39]:
+          - button "About" [ref=e40] [cursor=pointer]
+          - button "Options" [ref=e41] [cursor=pointer]
+          - button "Unlock" [ref=e42] [cursor=pointer]
+          - button "Share Corruptor" [ref=e43] [cursor=pointer]: Share
+          - status [ref=e44]
