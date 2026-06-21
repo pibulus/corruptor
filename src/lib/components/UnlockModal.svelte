@@ -33,7 +33,7 @@
       <li>Bigger files — up to <strong>{supMB} MB</strong> <span class="vs">(free: {freeMB} MB)</span></li>
       <li>Bigger batches — up to <strong>{LIMITS.supporter.maxBatch}</strong> files at once</li>
       <li>First crack at new formats — PDF, video &amp; more</li>
-      <li>A warm fuzzy feeling, and our thanks 💜</li>
+      <li>A warm fuzzy feeling, and appreciation 💜</li>
     </ul>
 
     <button class="cta" on:click={() => alert("Checkout coming soon!")}>

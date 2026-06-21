@@ -22,7 +22,10 @@ function withTimeout(promise, ms, label) {
   return Promise.race([
     promise,
     new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(`${label} timed out (${ms / 1000}s)`)), ms),
+      setTimeout(
+        () => reject(new Error(`${label} timed out (${ms / 1000}s)`)),
+        ms,
+      ),
     ),
   ]);
 }
@@ -36,8 +39,14 @@ async function getFFmpeg(onProgress) {
   if (onProgress) ff.on("progress", ({ progress }) => onProgress(progress));
   await withTimeout(
     ff.load({
-      coreURL: await toBlobURL(`${CORE_BASE}/ffmpeg-core.js`, "text/javascript"),
-      wasmURL: await toBlobURL(`${CORE_BASE}/ffmpeg-core.wasm`, "application/wasm"),
+      coreURL: await toBlobURL(
+        `${CORE_BASE}/ffmpeg-core.js`,
+        "text/javascript",
+      ),
+      wasmURL: await toBlobURL(
+        `${CORE_BASE}/ffmpeg-core.wasm`,
+        "application/wasm",
+      ),
     }),
     20000,
     "ffmpeg load",
@@ -59,13 +68,19 @@ const PRESETS = [
   (rnd, chaos) => {
     const bits = Math.max(2, Math.round(10 - chaos * 7 - rnd() * 2)); // 2..10
     const rate = pint(rnd, 4000, 11025) - Math.round(chaos * 3000);
-    return { name: "bitcrush", af: `acrusher=bits=${bits}:mode=log:aa=0,aresample=${Math.max(2000, rate)}` };
+    return {
+      name: "bitcrush",
+      af: `acrusher=bits=${bits}:mode=log:aa=0,aresample=${Math.max(2000, rate)}`,
+    };
   },
   // vinyl warp: wow/flutter pitch wobble via vibrato + a little chorus
   (rnd, chaos) => {
     const f = pick(rnd, 0.5, 3 + chaos * 4).toFixed(2);
     const d = pick(rnd, 0.2, 0.4 + chaos * 0.4).toFixed(2);
-    return { name: "vinyl-warp", af: `vibrato=f=${f}:d=${d},aecho=0.8:0.7:${pint(rnd, 20, 90)}:0.4` };
+    return {
+      name: "vinyl-warp",
+      af: `vibrato=f=${f}:d=${d},aecho=0.8:0.7:${pint(rnd, 20, 90)}:0.4`,
+    };
   },
   // reverse: just play it backwards (cursed classic)
   () => ({ name: "reversed", af: "areverse" }),
@@ -73,17 +88,26 @@ const PRESETS = [
   (rnd, chaos) => {
     const semis = (rnd() < 0.5 ? -1 : 1) * pick(rnd, 2, 5 + chaos * 7);
     const ratio = Math.pow(2, semis / 12);
-    return { name: "pitch-tear", af: `asetrate=44100*${ratio.toFixed(4)},aresample=44100,atempo=${(1 / ratio).toFixed(4)}` };
+    return {
+      name: "pitch-tear",
+      af: `asetrate=44100*${ratio.toFixed(4)},aresample=44100,atempo=${(1 / ratio).toFixed(4)}`,
+    };
   },
   // ring-mod robot: amplitude-modulate against a tone → metallic alien voice
   (rnd, chaos) => {
     const hz = pint(rnd, 40, 120 + chaos * 400);
-    return { name: "robot-ring", af: `tremolo=f=${hz}:d=${(0.6 + chaos * 0.4).toFixed(2)}` };
+    return {
+      name: "robot-ring",
+      af: `tremolo=f=${hz}:d=${(0.6 + chaos * 0.4).toFixed(2)}`,
+    };
   },
   // stutter / glitch repeat: chop into grains and echo them
-  (rnd, chaos) => {
+  (rnd) => {
     const delay = pint(rnd, 30, 120);
-    return { name: "stutter", af: `aecho=0.9:0.9:${delay}|${delay * 2}|${delay * 3}:0.6|0.4|0.3,acrusher=bits=${pint(rnd, 4, 8)}:mode=log` };
+    return {
+      name: "stutter",
+      af: `aecho=0.9:0.9:${delay}|${delay * 2}|${delay * 3}:0.6|0.4|0.3,acrusher=bits=${pint(rnd, 4, 8)}:mode=log`,
+    };
   },
   // underwater / drowned: heavy lowpass + reverb-ish echo
   (rnd, chaos) => {

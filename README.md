@@ -1,42 +1,60 @@
 # 💀 Corruptor — the anti-DrShrink
 
-> Drag anything in. It comes out **fucked up** — gloriously, entropically mangled.
+> Drag anything in. It comes out **wrong**.
 
-The joyful mirror of DrShrink. Same drag-into-the-mascot interaction, same modular
-SoftStack kit — but instead of making your file smaller/cleaner, it **wrecks** it in a
-fun, shareable way. Pure chaos. A toy, not a tool.
-
-DrShrink shrinks · metaflush scrubs · cryptkeep locks · **Corruptor wrecks.**
-
-📁 **Status: docs only, not scaffolded.** This folder holds the plan. Build it by
-stamping from the DrShrink mold once you're ready — see `BUILD.md`.
+The glitched-out, occult sibling of DrShrink. Same drag-into-the-mascot interaction, same modular SoftStack kit — but instead of making your file smaller/cleaner, it **wrecks** it in a fun, shareable way. Pure chaos. A divination machine, not just a glitch toy.
 
 ---
 
-## The vibe
-Not "ruin your important files" — you feed it a *copy* of something and get back a
-cursed artifact to laugh at and post. The ONE option is a **chaos slider** (gentle wonk
-→ total annihilation); otherwise zero settings, like the rest of the family. A "re-roll"
-button (entropy is random → new cursed result each click) and a "save the cursed one"
-download round it out.
+## The Wreckage Table
 
-Mascot: a glitchy / melty / unhinged little guy (make it in iconmakeit).
+Corruptor applies format-aware, client-side corruption based on your file type:
 
-## Why it fits the factory
-- Same drag-into-mascot UX, same shell/footer/theme system, same supporter card.
-- **Inverse of DrShrink** — cheeky sibling link ("too small? now make it worse →").
-- Genuinely shareable output = built-in virality (people post cursed images / zalgo).
-- Trivially client-side, no storage, no scale — peak "can't scale is the feature".
+| Drop this                    | Get this                            | How it breaks                                                                         |
+| ---------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| **image** (jpg/png/webp/gif) | **JPEG databend**                   | format-aware byte-shifting (`mangle.js` + optional canvas RGB-shift/pixel-sort/etc.)  |
+| **text** (txt/md/code/json)  | **zalgo** text                      | insert combining diacritics                                                           |
+| **audio** (mp3/wav/m4a/ogg)  | **bitcrushed** / **glitched** audio | ffmpeg preset deck (`audioMangle.js` - vibrato, chorus, tremolo, pitch tear, stutter) |
+| **image** ("hear it" option) | **sonified** WAV                    | "hear your image" additive synthesis (spectrogram reveals the image)                  |
+| **anything else**            | **byte-rotted**                     | flip slider% of bytes ("too cursed to open, that's the point")                        |
 
-## Name candidates
-- **corruptor.app** (clear, does-what-it-says) ← lead
-- glitchbox / glitchpit / mangle / borked / datamosh / cursed (lol)
+---
 
-## Prior art in this repo
-`experiments/corrupt-js/` is an **older, separate** Fresh/Deno glitch experiment
-(Sept 2025) — not the family Corruptor, but worth raiding for any working glitch code
-before rebuilding. Corruptor proper is a fresh SvelteKit stamp from the DrShrink mold.
+## Features
 
-## Docs in this folder
-- **BUILD.md** — how to build it (stamp from DrShrink, the `corruptService.js` dispatch).
-- **TECH.md** — researched implementation details (libs, the uniform slider, byte-rot gotchas).
+- **Uniform Chaos Slider**: One control to ease across the entire band (gentle wonk ←——→ total annihilation).
+- **Cosmic Entropy**: Every curse is modulated by the actual state of the world at that instant (moon phase, battery level, time of day / witching hour). No two curses are alike.
+- **Re-curse**: Hit "consult the void" to run another roll on the same file for a fresh drawing.
+- **Mascot**: A glitchy, melty ghost guy with live chromatic aberration.
+- **100% Client-Side**: Files never leave your browser. Zero tracking.
+
+---
+
+## Stack
+
+- **Framework**: SvelteKit · Svelte 5 · Tailwind + DaisyUI · `@sveltejs/adapter-node`
+- **Core Engine**: `mangle.js` (byte mangler, adapted from `willbearfruits/wrong`, MIT)
+- **Sonifier**: `sonify.js` (adapted from `alexadam/img-encode`, MIT)
+- **Audio Processing**: `@ffmpeg/ffmpeg` (lazy-loaded single-thread core, hosted locally in `/static/ffmpeg/`)
+- **Mascot**: `softstack-mascot` (glitch-ghost vector traced in `iconmakeit`)
+
+---
+
+## Dev
+
+```bash
+npm install
+npm run dev      # http://localhost:3007
+npm run build    # production build (adapter-node → ./build)
+npm run check    # svelte-check (0 errors, 0 warnings)
+npm run lint     # prettier + eslint checks (completely clean)
+```
+
+## Deploy
+
+Self-hosted on a Raspberry Pi via the `pibulus-os` `deploy_app.sh` node-build pattern (systemd service + cloudflared). Target domain: **corruptor.app**.
+
+---
+
+Part of the drag-into-mascot micro-app family (DrShrink · metaflush · cryptkeep · iconmakeit · Corruptor).
+Built with the SoftStack philosophy: one thing, done well, runs locally, sparks joy.

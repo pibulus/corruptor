@@ -406,6 +406,7 @@
 							class="mascot-layer mascot-accessory"
 							transform={accessoryOffsetY ? `translate(0 ${accessoryOffsetY})` : undefined}
 						>
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 							{@html accessorySvg}
 						</g>
 					{/if}
@@ -435,6 +436,7 @@
 		overflow: visible;
 		/* Safari-specific fixes for flashing */
 		-webkit-backface-visibility: hidden;
+		backface-visibility: hidden;
 		-webkit-transform: translateZ(0);
 		transform: translateZ(0);
 	}
@@ -489,6 +491,7 @@
 		z-index: 1;
 		/* Safari-specific fixes */
 		-webkit-backface-visibility: hidden;
+		backface-visibility: hidden;
 		-webkit-transform: translateZ(0);
 		transform: translateZ(0);
 		will-change: transform;

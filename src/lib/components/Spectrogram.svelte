@@ -106,7 +106,6 @@
 
 <div class="spectro">
   <canvas bind:this={canvas} width={W} height={H}></canvas>
-  <!-- svelte-ignore a11y-media-has-caption -->
   <audio
     bind:this={audioEl}
     {src}

@@ -4,7 +4,7 @@
   import { THEME_LIST } from "$lib/constants.js";
   import { muted, toggleMuted } from "$lib/services/soundService.js";
   import { history, clearHistory } from "$lib/services/historyService.js";
-  import ThemeMascot from "./ThemeMascot.svelte";
+  import { Mascot } from "./mascot";
 
   export let open = false;
 </script>
@@ -24,7 +24,15 @@
             aria-pressed={$theme === t.id}
             on:click={() => applyTheme(t.id)}
           >
-            <span class="vibe-art"><ThemeMascot theme={t.id} size="40px" /></span>
+            <span class="vibe-art">
+              <Mascot
+                character="ghost"
+                externalTheme={t.id}
+                width="40px"
+                height="40px"
+                interactive={false}
+              />
+            </span>
             <span class="vibe-name">{t.label}</span>
             {#if $theme === t.id}
               <span class="vibe-check" aria-hidden="true">✓</span>

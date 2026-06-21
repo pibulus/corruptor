@@ -15,25 +15,30 @@ const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
-    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     t[n] = c;
   }
   return t;
 })();
 
 function crc32(bytes, start, length) {
-  let c = 0xFFFFFFFF;
+  let c = 0xffffffff;
   const end = start + length;
-  for (let i = start; i < end; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
-  return (c ^ 0xFFFFFFFF) >>> 0;
+  for (let i = start; i < end; i++)
+    c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
 }
 
 // Entropy hook: corruptService injects a seeded RNG (cosmic seed) so a given
 // moment-under-a-given-sky yields a reproducible curse. Defaults to Math.random.
 let RND = Math.random;
-export function setRng(fn) { RND = fn || Math.random; }
+export function setRng(fn) {
+  RND = fn || Math.random;
+}
 
-function randomBitFlip() { return 1 << ((RND() * 8) | 0); }
+function randomBitFlip() {
+  return 1 << ((RND() * 8) | 0);
+}
 
 // JPEG: markers (FF xx) + segments. Quant/Huffman tables + frame header all
 // come BEFORE entropy data, which starts AFTER the SOS (FF DA) marker. In
@@ -42,7 +47,7 @@ function randomBitFlip() { return 1 << ((RND() * 8) | 0); }
 function mangleJPEG(bytes, intensity) {
   let sos = -1;
   for (let i = 0; i < bytes.length - 3; i++) {
-    if (bytes[i] === 0xFF && bytes[i + 1] === 0xDA) {
+    if (bytes[i] === 0xff && bytes[i + 1] === 0xda) {
       const segLen = (bytes[i + 2] << 8) | bytes[i + 3];
       sos = i + 2 + segLen;
       break;
@@ -52,15 +57,18 @@ function mangleJPEG(bytes, intensity) {
 
   let eoi = bytes.length;
   for (let i = bytes.length - 2; i > sos; i--) {
-    if (bytes[i] === 0xFF && bytes[i + 1] === 0xD9) { eoi = i; break; }
+    if (bytes[i] === 0xff && bytes[i + 1] === 0xd9) {
+      eoi = i;
+      break;
+    }
   }
 
   for (let i = sos; i < eoi; i++) {
-    if (bytes[i] === 0xFF) continue;               // don't break stuffing
-    if (i > 0 && bytes[i - 1] === 0xFF) continue;  // don't disturb FF 00 stuff bytes
+    if (bytes[i] === 0xff) continue; // don't break stuffing
+    if (i > 0 && bytes[i - 1] === 0xff) continue; // don't disturb FF 00 stuff bytes
     if (RND() < intensity) {
       const flipped = bytes[i] ^ randomBitFlip();
-      if (flipped === 0xFF) continue;              // don't manufacture markers
+      if (flipped === 0xff) continue; // don't manufacture markers
       bytes[i] = flipped;
     }
   }
@@ -75,25 +83,35 @@ function manglePNG(bytes, intensity) {
 
   let off = 8;
   while (off + 12 <= bytes.length) {
-    const len = (bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3];
+    const len =
+      (bytes[off] << 24) |
+      (bytes[off + 1] << 16) |
+      (bytes[off + 2] << 8) |
+      bytes[off + 3];
     if (len < 0 || off + 8 + len + 4 > bytes.length) break;
-    const t0 = bytes[off + 4], t1 = bytes[off + 5], t2 = bytes[off + 6], t3 = bytes[off + 7];
+    const t0 = bytes[off + 4],
+      t1 = bytes[off + 5],
+      t2 = bytes[off + 6],
+      t3 = bytes[off + 7];
     const isIDAT = t0 === 0x49 && t1 === 0x44 && t2 === 0x41 && t3 === 0x54;
-    const isIEND = t0 === 0x49 && t1 === 0x45 && t2 === 0x4E && t3 === 0x44;
+    const isIEND = t0 === 0x49 && t1 === 0x45 && t2 === 0x4e && t3 === 0x44;
     const dataStart = off + 8;
     const dataEnd = dataStart + len;
     if (isIDAT && len > 4) {
       const flipStart = dataStart + 2; // skip zlib CMF+FLG header
       let touched = false;
       for (let i = flipStart; i < dataEnd; i++) {
-        if (RND() < intensity) { bytes[i] ^= randomBitFlip(); touched = true; }
+        if (RND() < intensity) {
+          bytes[i] ^= randomBitFlip();
+          touched = true;
+        }
       }
       if (touched) {
         const crc = crc32(bytes, off + 4, 4 + len);
-        bytes[dataEnd]     = (crc >>> 24) & 0xFF;
-        bytes[dataEnd + 1] = (crc >>> 16) & 0xFF;
-        bytes[dataEnd + 2] = (crc >>> 8)  & 0xFF;
-        bytes[dataEnd + 3] = crc          & 0xFF;
+        bytes[dataEnd] = (crc >>> 24) & 0xff;
+        bytes[dataEnd + 1] = (crc >>> 16) & 0xff;
+        bytes[dataEnd + 2] = (crc >>> 8) & 0xff;
+        bytes[dataEnd + 3] = crc & 0xff;
       }
     }
     if (isIEND) break;
@@ -110,11 +128,40 @@ function mangleWebP(bytes, intensity) {
   }
 }
 
-// GIF: LZW is brittle. Low intensity, skip first ~800 bytes (color table + descriptor).
+// GIF: target Global Color Table directly for stable psychedelic palette glitches
 function mangleGIF(bytes, intensity) {
-  if (bytes.length < 1000) return;
-  for (let i = 800; i < bytes.length - 1; i++) {
-    if (RND() < intensity * 0.2) bytes[i] ^= randomBitFlip();
+  if (bytes.length < 13) return;
+  const hasGCT = (bytes[10] & 0x80) !== 0;
+  if (!hasGCT) return;
+
+  const gctSize = 3 * Math.pow(2, (bytes[10] & 0x07) + 1);
+  const start = 13;
+  const end = Math.min(start + gctSize, bytes.length);
+
+  for (let i = start; i < end; i += 3) {
+    if (RND() < intensity) {
+      const r = bytes[i];
+      const g = bytes[i + 1];
+      const b = bytes[i + 2];
+      const roll = RND();
+      if (roll < 0.33) {
+        // Red ➔ Blue, Green ➔ Red, Blue ➔ Green
+        bytes[i] = b;
+        bytes[i + 1] = r;
+        bytes[i + 2] = g;
+      } else if (roll < 0.66) {
+        // Invert colors
+        bytes[i] = 255 - r;
+        bytes[i + 1] = 255 - g;
+        bytes[i + 2] = 255 - b;
+      } else {
+        // Greyscale conversion
+        const avg = (r + g + b) / 3;
+        bytes[i] = avg;
+        bytes[i + 1] = avg;
+        bytes[i + 2] = avg;
+      }
+    }
   }
 }
 
@@ -132,19 +179,36 @@ function mangleGeneric(bytes, intensity, skipFront) {
 function mangleMP4(bytes, intensity) {
   let off = 0;
   while (off + 8 <= bytes.length) {
-    let size = (bytes[off] * 0x1000000) + (bytes[off + 1] << 16) + (bytes[off + 2] << 8) + bytes[off + 3];
-    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+    let size =
+      bytes[off] * 0x1000000 +
+      (bytes[off + 1] << 16) +
+      (bytes[off + 2] << 8) +
+      bytes[off + 3];
+    const type = String.fromCharCode(
+      bytes[off + 4],
+      bytes[off + 5],
+      bytes[off + 6],
+      bytes[off + 7],
+    );
     let dataStart = off + 8;
     if (size === 1) {
       if (off + 16 > bytes.length) break;
-      const hi = (bytes[off + 8] * 0x1000000) + (bytes[off + 9] << 16) + (bytes[off + 10] << 8) + bytes[off + 11];
+      const hi =
+        bytes[off + 8] * 0x1000000 +
+        (bytes[off + 9] << 16) +
+        (bytes[off + 10] << 8) +
+        bytes[off + 11];
       if (hi !== 0) break; // > 4 GiB, impossible here -> malformed
-      size = (bytes[off + 12] * 0x1000000) + (bytes[off + 13] << 16) + (bytes[off + 14] << 8) + bytes[off + 15];
+      size =
+        bytes[off + 12] * 0x1000000 +
+        (bytes[off + 13] << 16) +
+        (bytes[off + 14] << 8) +
+        bytes[off + 15];
       dataStart = off + 16;
     }
     if (size < 8) break;
     const end = Math.min(off + size, bytes.length);
-    if (type === 'mdat') {
+    if (type === "mdat") {
       const flipStart = Math.min(dataStart + 32, end); // clear NAL/OBU start codes
       for (let i = flipStart; i < end; i++) {
         if (RND() < intensity) bytes[i] ^= randomBitFlip();
@@ -159,8 +223,12 @@ function mangleMP4(bytes, intensity) {
 function readVint(bytes, pos) {
   const first = bytes[pos];
   if (first === undefined || first === 0) return null;
-  let len = 1, mask = 0x80;
-  while (len <= 8 && !(first & mask)) { len++; mask >>= 1; }
+  let len = 1,
+    mask = 0x80;
+  while (len <= 8 && !(first & mask)) {
+    len++;
+    mask >>= 1;
+  }
   if (len > 8 || pos + len > bytes.length) return null;
   let value = first & (mask - 1);
   for (let i = 1; i < len; i++) value = value * 256 + bytes[pos + i];
@@ -170,8 +238,12 @@ function readVint(bytes, pos) {
 function readEbmlId(bytes, pos) {
   const first = bytes[pos];
   if (first === undefined || first === 0) return null;
-  let len = 1, mask = 0x80;
-  while (len <= 4 && !(first & mask)) { len++; mask >>= 1; }
+  let len = 1,
+    mask = 0x80;
+  while (len <= 4 && !(first & mask)) {
+    len++;
+    mask >>= 1;
+  }
   if (len > 4 || pos + len > bytes.length) return null;
   let id = 0;
   for (let i = 0; i < len; i++) id = id * 256 + bytes[pos + i];
@@ -184,7 +256,15 @@ function readEbmlId(bytes, pos) {
 function mangleWebM(bytes, intensity) {
   let i = -1;
   for (let p = 0; p < bytes.length - 4; p++) {
-    if (bytes[p] === 0x1F && bytes[p + 1] === 0x43 && bytes[p + 2] === 0xB6 && bytes[p + 3] === 0x75) { i = p; break; }
+    if (
+      bytes[p] === 0x1f &&
+      bytes[p + 1] === 0x43 &&
+      bytes[p + 2] === 0xb6 &&
+      bytes[p + 3] === 0x75
+    ) {
+      i = p;
+      break;
+    }
   }
   if (i < 0) return;
   let pos = i + 4;
@@ -192,7 +272,8 @@ function mangleWebM(bytes, intensity) {
   if (!clusterSize) return;
   pos += clusterSize[1];
   let end = bytes.length;
-  if (clusterSize[0] > 0 && pos + clusterSize[0] <= bytes.length) end = pos + clusterSize[0];
+  if (clusterSize[0] > 0 && pos + clusterSize[0] <= bytes.length)
+    end = pos + clusterSize[0];
 
   let guard = 0;
   while (pos < end && guard++ < 200000) {
@@ -203,7 +284,8 @@ function mangleWebM(bytes, intensity) {
     const dataStart = pos + idR[1] + sizeR[1];
     let dataEnd = dataStart + sizeR[0];
     if (dataEnd > end || dataEnd < dataStart) dataEnd = end;
-    if (idR[0] === 0xA3 || idR[0] === 0xA1) { // SimpleBlock / Block
+    if (idR[0] === 0xa3 || idR[0] === 0xa1) {
+      // SimpleBlock / Block
       const tn = readVint(bytes, dataStart);
       const hdr = (tn ? tn[1] : 1) + 3; // track vint + 2b timecode + 1b flags
       for (let j = dataStart + hdr; j < dataEnd; j++) {
@@ -218,41 +300,51 @@ function mangleWebM(bytes, intensity) {
 function isMP4(bytes) {
   if (bytes.length < 12) return false;
   for (let off = 0; off < Math.min(64, bytes.length - 8); off += 4) {
-    const t0 = bytes[off + 4], t1 = bytes[off + 5], t2 = bytes[off + 6], t3 = bytes[off + 7];
+    const t0 = bytes[off + 4],
+      t1 = bytes[off + 5],
+      t2 = bytes[off + 6],
+      t3 = bytes[off + 7];
     if (t0 === 0x66 && t1 === 0x74 && t2 === 0x79 && t3 === 0x70) return true; // ftyp
     if (t0 === 0x73 && t1 === 0x74 && t2 === 0x79 && t3 === 0x70) return true; // styp
-    if (t0 === 0x6D && t1 === 0x6F && t2 === 0x6F && t3 === 0x66) return true; // moof
+    if (t0 === 0x6d && t1 === 0x6f && t2 === 0x6f && t3 === 0x66) return true; // moof
   }
   return false;
 }
 
 function isWebM(bytes) {
-  return bytes.length > 4 && bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3;
+  return (
+    bytes.length > 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3
+  );
 }
 
 // Dispatch on MIME type. Mutates `bytes` in place.
 export function mangle(bytes, contentType, intensity) {
   if (intensity <= 0) return;
-  const ct = contentType || '';
-  if (ct.startsWith('image/jpeg') || ct.startsWith('image/jpg')) {
+  const ct = contentType || "";
+  if (ct.startsWith("image/jpeg") || ct.startsWith("image/jpg")) {
     mangleJPEG(bytes, intensity);
-  } else if (ct.startsWith('image/png')) {
+  } else if (ct.startsWith("image/png")) {
     manglePNG(bytes, intensity);
-  } else if (ct.startsWith('image/webp')) {
+  } else if (ct.startsWith("image/webp")) {
     mangleWebP(bytes, intensity);
-  } else if (ct.startsWith('image/gif')) {
+  } else if (ct.startsWith("image/gif")) {
     mangleGIF(bytes, intensity);
-  } else if (ct.startsWith('image/avif') || ct.startsWith('image/heic')) {
+  } else if (ct.startsWith("image/avif") || ct.startsWith("image/heic")) {
     mangleGeneric(bytes, intensity * 0.3, 4096);
-  } else if (ct.startsWith('image/svg')) {
+  } else if (ct.startsWith("image/svg")) {
     // XML — byte flipping just produces parse errors. Skip.
-  } else if (ct.startsWith('image/')) {
+  } else if (ct.startsWith("image/")) {
     mangleGeneric(bytes, intensity * 0.5, 256);
-  } else if (ct.startsWith('video/') || ct === 'application/octet-stream') {
+  } else if (ct.startsWith("video/") || ct === "application/octet-stream") {
     if (isMP4(bytes)) mangleMP4(bytes, intensity * 0.8);
     else if (isWebM(bytes)) mangleWebM(bytes, intensity * 0.6);
-    else if (ct.startsWith('video/')) mangleGeneric(bytes, intensity * 0.2, 16384);
-  } else if (ct.startsWith('audio/')) {
+    else if (ct.startsWith("video/"))
+      mangleGeneric(bytes, intensity * 0.2, 16384);
+  } else if (ct.startsWith("audio/")) {
     if (isMP4(bytes)) mangleMP4(bytes, intensity * 0.6);
     else mangleGeneric(bytes, intensity * 0.25, 4096);
   }

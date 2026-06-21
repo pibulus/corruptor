@@ -17,7 +17,8 @@
 export function makeRng(seed) {
   let a = seed >>> 0;
   return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -28,7 +29,7 @@ export function makeRng(seed) {
 export function cryptoSeed() {
   const buf = new Uint32Array(1);
   (globalThis.crypto || {}).getRandomValues?.(buf);
-  return buf[0] || ((Date.now() * 2654435761) >>> 0);
+  return buf[0] || (Date.now() * 2654435761) >>> 0;
 }
 
 // ── Moon phase (no network — pure orbital math) ────────────────────
@@ -39,9 +40,22 @@ export function moon(date = new Date()) {
   let phase = ((date.getTime() / 1000 - refNew) % lp) / lp;
   if (phase < 0) phase += 1;
   const illum = 1 - Math.abs(0.5 - phase) * 2; // 0 new .. 1 full
-  const names = ['🌑 new', '🌒 waxing crescent', '🌓 first quarter', '🌔 waxing gibbous',
-                 '🌕 full', '🌖 waning gibbous', '🌗 last quarter', '🌘 waning crescent'];
-  return { phase, illum, voidPull: 1 - illum, name: names[Math.round(phase * 8) % 8] };
+  const names = [
+    "🌑 new",
+    "🌒 waxing crescent",
+    "🌓 first quarter",
+    "🌔 waxing gibbous",
+    "🌕 full",
+    "🌖 waning gibbous",
+    "🌗 last quarter",
+    "🌘 waning crescent",
+  ];
+  return {
+    phase,
+    illum,
+    voidPull: 1 - illum,
+    name: names[Math.round(phase * 8) % 8],
+  };
 }
 
 // ── Time-of-day witching multiplier ────────────────────────────────
@@ -57,22 +71,45 @@ export async function battery() {
     const b = await navigator.getBattery?.();
     if (!b) return { level: 1, charging: true };
     return { level: b.level, charging: b.charging, decay: 1 - b.level };
-  } catch { return { level: 1, charging: true, decay: 0 }; }
+  } catch {
+    return { level: 1, charging: true, decay: 0 };
+  }
 }
 
 // ── Gather everything into one reading ─────────────────────────────
 // Returns { seed, intensityScale, sources } — multiply your base chaos
 // by intensityScale to fold the cosmos into the corruption.
-export async function gather(date = new Date()) {
+export async function gather(date = new Date(), input = {}) {
   const m = moon(date);
   const wh = witchingHour(date);
   const bat = await battery();
-  const seed = (cryptoSeed() ^ Math.imul(Math.round(m.phase * 1e6), 2654435761)
-                ^ Math.imul(date.getHours() * 60 + date.getMinutes(), 40503)) >>> 0;
+
+  // Gather viewport & drop timing jitter
+  const viewW = typeof window !== "undefined" ? window.innerWidth : 0;
+  const viewH = typeof window !== "undefined" ? window.innerHeight : 0;
+  const px = input.x || 0;
+  const py = input.y || 0;
+  const modifierMult = (input.shift ? 1.4 : 1.0) * (input.alt ? 1.8 : 1.0);
+  const timeJitter = typeof performance !== "undefined" ? performance.now() : 0;
+
+  const seed =
+    (cryptoSeed() ^
+      Math.imul(px, 12345) ^
+      Math.imul(py, 67890) ^
+      Math.imul(viewW, 345) ^
+      Math.imul(viewH, 678) ^
+      Math.imul(Math.round(timeJitter * 1000), 98765) ^
+      Math.imul(Math.round(m.phase * 1e6), 2654435761) ^
+      Math.imul(date.getHours() * 60 + date.getMinutes(), 40503)) >>>
+    0;
 
   // Cosmic modulation of base chaos. Tuned so a clear-sky noon ≈ 1.0×,
-  // and a new-moon witching-hour low-battery moment can ~3× the wreckage.
-  const intensityScale = (1 + wh * 0.8) * (1 + m.voidPull * 0.5) * (1 + bat.decay * 0.3);
+  // and a new-moon witching-hour low-battery moment can ~3.5× the wreckage.
+  const intensityScale =
+    (1 + wh * 0.8) *
+    (1 + m.voidPull * 0.5) *
+    (1 + bat.decay * 0.3) *
+    modifierMult;
 
   return {
     seed,
@@ -91,11 +128,11 @@ export function omen(reading) {
   const { moon: m, witchingHour: wh, battery: bat } = reading.sources;
   const bits = [];
   bits.push(m.name);
-  if (wh > 0.85) bits.push('the witching hour amplifies');
-  else if (wh > 0.5) bits.push('dusk feeds it');
-  else bits.push('daylight tempers it');
-  if (m.voidPull > 0.7) bits.push('the void pulls hard');
-  if (bat.decay > 0.7) bits.push('dying battery, desperate decay');
+  if (wh > 0.85) bits.push("the witching hour amplifies");
+  else if (wh > 0.5) bits.push("dusk feeds it");
+  else bits.push("daylight tempers it");
+  if (m.voidPull > 0.7) bits.push("the void pulls hard");
+  if (bat.decay > 0.7) bits.push("dying battery, desperate decay");
   bits.push(`→ ${reading.intensityScale.toFixed(2)}× chaos`);
-  return bits.join(' · ');
+  return bits.join(" · ");
 }

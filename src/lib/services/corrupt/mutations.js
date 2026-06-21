@@ -13,8 +13,14 @@ function loadImage(blob) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
     const img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("decode"));
+    };
     img.src = url;
   });
 }
@@ -43,11 +49,18 @@ const EFFECTS = {
   flip(ctx, w, h, rnd) {
     const img = getPixels(ctx, w, h);
     const tmp = document.createElement("canvas");
-    tmp.width = w; tmp.height = h;
+    tmp.width = w;
+    tmp.height = h;
     tmp.getContext("2d").putImageData(img, 0, 0);
     ctx.save();
-    if (rnd() < 0.5) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-    else { ctx.translate(0, h); ctx.scale(1, -1); }
+    if (rnd() < 0.5) {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    } // horizontal
+    else {
+      ctx.translate(0, h);
+      ctx.scale(1, -1);
+    } // vertical
     ctx.drawImage(tmp, 0, 0);
     ctx.restore();
   },
@@ -56,17 +69,15 @@ const EFFECTS = {
   rgbShift(ctx, w, h, rnd, chaos) {
     const src = getPixels(ctx, w, h);
     const out = ctx.createImageData(w, h);
-    const shift = Math.max(1, Math.round(chaos * w * 0.12));
+    const dx = Math.max(1, Math.round(chaos * w * 0.12));
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4;
-        const rx = clamp(x + shift, 0, w - 1);
-        const bx = clamp(x - shift, 0, w - 1);
-        const ri = (y * w + rx) * 4;
-        const bi = (y * w + bx) * 4;
-        out.data[i]     = src.data[ri];      // R: shifted right
-        out.data[i + 1] = src.data[i + 1];   // G: stays
-        out.data[i + 2] = src.data[bi + 2];  // B: shifted left
+        const rx = Math.min(w - 1, Math.max(0, x + dx));
+        const bx = Math.min(w - 1, Math.max(0, x - dx));
+        out.data[i] = src.data[(y * w + rx) * 4]; // R shifted +
+        out.data[i + 1] = src.data[i + 1]; // G stays
+        out.data[i + 2] = src.data[(y * w + bx) * 4 + 2]; // B shifted -
         out.data[i + 3] = 255;
       }
     }
@@ -321,6 +332,549 @@ const EFFECTS = {
     }
     putPixels(ctx, out);
   },
+  pixelSort(ctx, w, h, rnd) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    const threshold = 100 + Math.floor(rnd() * 80);
+
+    function getBrightness(x, y) {
+      const idx = (y * w + x) * 4;
+      return (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+    }
+
+    function sortCol(col, start, end) {
+      const run = [];
+      for (let y = start; y < end; y++) {
+        const i = (y * w + col) * 4;
+        run.push([data[i], data[i + 1], data[i + 2], data[i + 3]]);
+      }
+      run.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
+      for (let y = start; y < end; y++) {
+        const i = (y * w + col) * 4;
+        const p = run[y - start];
+        data[i] = p[0];
+        data[i + 1] = p[1];
+        data[i + 2] = p[2];
+        data[i + 3] = p[3];
+      }
+    }
+
+    const step = w > 1000 ? 2 : 1;
+    for (let x = 0; x < w; x += step) {
+      let y = 0;
+      while (y < h) {
+        while (y < h && getBrightness(x, y) < threshold) y++;
+        let start = y;
+        while (y < h && getBrightness(x, y) >= threshold) y++;
+        let end = y;
+        if (start < end - 1) {
+          sortCol(x, start, end);
+        }
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+  },
+  retroDither(ctx, w, h, rnd, _chaos, input = {}) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+
+    // A collection of nostalgic 4-color palettes (Game Boy, Matrix neon, Amber, Cyberpunk, Monochrome)
+    const PALETTES = [
+      // Game Boy classic green
+      [
+        [15, 56, 15],
+        [48, 98, 48],
+        [139, 172, 15],
+        [155, 188, 15],
+      ],
+      // CRT Matrix neon green
+      [
+        [0, 10, 0],
+        [0, 80, 0],
+        [0, 160, 0],
+        [50, 255, 50],
+      ],
+      // Amber CRT terminal
+      [
+        [10, 5, 0],
+        [100, 50, 0],
+        [180, 90, 0],
+        [255, 150, 0],
+      ],
+      // Cyberpunk (dark blue, hot pink, neon cyan, bright white)
+      [
+        [10, 10, 30],
+        [220, 0, 110],
+        [0, 220, 220],
+        [245, 245, 245],
+      ],
+      // Monochrome paper (retro Mac / BBS)
+      [
+        [0, 0, 0],
+        [70, 70, 70],
+        [170, 170, 170],
+        [255, 255, 255],
+      ],
+    ];
+
+    // Synth routing: Mouse X + moon phase void pull selects the color palette!
+    const dx = (input.x || 0) / (input.viewW || w || 1);
+    const voidPull = input.voidPull || 0;
+    const paletteIndex =
+      Math.floor((dx + voidPull * 0.45) * PALETTES.length) % PALETTES.length;
+    const palette = PALETTES[paletteIndex >= 0 ? paletteIndex : 0];
+
+    // Synth routing: Mouse Y controls color dither separation/spread!
+    const dy = (input.y || 0) / (input.viewH || h || 1);
+    const spread = 20 + dy * 120;
+
+    const BAYER_4X4 = [
+      [0, 8, 2, 10],
+      [12, 4, 14, 6],
+      [3, 11, 1, 9],
+      [15, 7, 13, 5],
+    ];
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        // Bayer offset with spread
+        const bayerVal = BAYER_4X4[y % 4][x % 4] / 16.0 - 0.5;
+        const gray = Math.max(
+          0,
+          Math.min(255, (r + g + b) / 3 + bayerVal * spread),
+        );
+
+        // Map to 4 color steps
+        const index = Math.max(0, Math.min(3, Math.round(gray / 85.0)));
+        const col = palette[index];
+
+        data[i] = col[0];
+        data[i + 1] = col[1];
+        data[i + 2] = col[2];
+        data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+  },
+  shimmer(ctx, w, h, rnd, chaos = 0.5, input = {}) {
+    const src = ctx.getImageData(0, 0, w, h);
+    const tmp = document.createElement("canvas");
+    tmp.width = w;
+    tmp.height = h;
+    tmp.getContext("2d").putImageData(src, 0, 0);
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Synth routing: Mouse X controls wave frequency!
+    const dx = (input.x || 0) / (input.viewW || w || 1);
+    const frequency = 0.005 + dx * 0.08;
+
+    // Synth routing: Mouse Y controls wave amplitude (height)!
+    const dy = (input.y || 0) / (input.viewH || h || 1);
+    const amplitude = (2 + dy * 45) * (0.5 + (input.voidPull || 0));
+
+    const phase = rnd() * Math.PI * 2;
+
+    const step = 2; // slice height
+    const voidPull = input.voidPull || 0;
+
+    for (let y = 0; y < h; y += step) {
+      // FM Synthesis: Moon phase void pull acts as an LFO phase-modulator index
+      const fmModulator = Math.sin(y * 0.004 + phase * 1.6) * voidPull * 8;
+      let shift = Math.sin(y * frequency + phase + fmModulator) * amplitude;
+
+      // occasional scanline tear
+      if (rnd() < 0.04) {
+        shift += (rnd() - 0.5) * w * 0.25 * chaos;
+      }
+      ctx.drawImage(tmp, 0, y, w, step, shift, y, w, step);
+    }
+  },
+  asciiMatrix(ctx, w, h, rnd, _chaos, input = {}) {
+    const src = ctx.getImageData(0, 0, w, h);
+    const data = src.data;
+
+    ctx.fillStyle = "#0a0a0f"; // pure void/occult black background
+    ctx.fillRect(0, 0, w, h);
+
+    // Synth routing: Mouse Y controls ASCII font density / cell grid size!
+    const dy = (input.y || 0) / (input.viewH || h || 1);
+    const cellSize = Math.round(6 + dy * 18); // 6px (high-res) to 24px (blocky ANSI)
+
+    const cols = Math.floor(w / cellSize);
+    const rows = Math.floor(h / cellSize);
+
+    // Raided Glyph Sets: Mouse Y selects the visual theme
+    const GLYPH_SETS = [
+      " ░▒▓█", // blocks
+      " .:-=+*#%@", // classic
+      " .,;:clodxkO0KXNWM", // retro
+      " ▁▂▃▄▅▆▇█", // shades
+      " ◦▫▪■", // geometric
+      " ♡♥", // hearts
+      " ░▒▓█†‡ψ⛧☾△▽◇◯☠", // occult
+    ];
+    const glyphSetIndex =
+      Math.floor(dy * GLYPH_SETS.length) % GLYPH_SETS.length;
+    const glyphs = GLYPH_SETS[glyphSetIndex >= 0 ? glyphSetIndex : 0];
+
+    ctx.font = `bold ${cellSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+
+    // Synth routing: Mouse X + Moon void pull sweeps color modes
+    const dx = (input.x || 0) / (input.viewW || w || 1);
+    const MODES = [
+      "color",
+      "green",
+      "amber",
+      "vaporwave",
+      "vampire",
+      "cyberpunk",
+      "fire",
+    ];
+    const modeIndex =
+      Math.floor((dx + (input.voidPull || 0) * 0.45) * MODES.length) %
+      MODES.length;
+    let selectedMode = MODES[modeIndex >= 0 ? modeIndex : 0];
+
+    // Modifier keys act as instant overrides
+    if (input.shift) selectedMode = "green";
+    else if (input.alt) selectedMode = "amber";
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const px = Math.min(w - 1, Math.floor((c + 0.5) * cellSize));
+        const py = Math.min(h - 1, Math.floor((r + 0.5) * cellSize));
+        const i = (py * w + px) * 4;
+
+        const R = data[i];
+        const G = data[i + 1];
+        const B = data[i + 2];
+        const A = data[i + 3];
+
+        if (A === 0) continue; // transparent
+
+        const gray = (R + G + B) / 3;
+        const charIdx = Math.floor((gray / 255) * (glyphs.length - 1));
+        const char = glyphs[charIdx];
+
+        if (selectedMode === "green") {
+          const bright = 45 + Math.sin((c + r) * 0.8) * 18;
+          ctx.fillStyle = `hsl(132, 100%, ${bright}%)`;
+        } else if (selectedMode === "amber") {
+          const bright = 45 + Math.sin((c + r) * 0.8) * 18;
+          ctx.fillStyle = `hsl(38, 100%, ${bright * 0.8}%)`;
+        } else if (selectedMode === "vaporwave") {
+          const progress = r / rows;
+          const hue = 280 + progress * 80;
+          const sat = 80 + Math.sin((c + r) * 0.3) * 15;
+          const bright = 55 + Math.sin(c * 0.4) * 15;
+          ctx.fillStyle = `hsl(${hue}, ${sat}%, ${bright}%)`;
+        } else if (selectedMode === "vampire") {
+          const progress = (c + r) / (cols + rows || 1);
+          const sat = 90 + Math.sin(progress * 6) * 10;
+          const bright = 20 + Math.sin(progress * 8) * 25;
+          ctx.fillStyle = `hsl(0, ${sat}%, ${bright}%)`;
+        } else if (selectedMode === "cyberpunk") {
+          const progress = (c + r) / (cols + rows || 1);
+          const hue = 320 - progress * 140;
+          ctx.fillStyle = `hsl(${hue}, 100%, 60%)`;
+        } else if (selectedMode === "fire") {
+          const hue = 60 - (r * 60) / (rows || 1);
+          const sat = 100 - (r * 20) / (rows || 1);
+          ctx.fillStyle = `hsl(${hue}, ${sat}%, 55%)`;
+        } else {
+          ctx.fillStyle = `rgb(${R}, ${G}, ${B})`;
+        }
+        ctx.fillText(char, c * cellSize, r * cellSize + cellSize * 0.85);
+      }
+    }
+  },
+  jpegChunky(ctx, w, h, rnd, chaos = 0.5, input = {}) {
+    const src = ctx.getImageData(0, 0, w, h);
+    const data = src.data;
+
+    // Synth routing: Mouse X controls downsampling block scale!
+    const dx = (input.x || 0) / (input.viewW || w || 1);
+    const blockSize = Math.round(4 + dx * 28); // 4px to 32px
+
+    const cols = Math.floor(w / blockSize);
+    const rows = Math.floor(h / blockSize);
+
+    // Synth routing: Mouse Y + battery decay control block corrupt odds!
+    const dy = (input.y || 0) / (input.viewH || h || 1);
+    const decay = input.decay || 0;
+    const blockGlitchOdds = 0.02 + dy * 0.4 + decay * 0.25;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (rnd() < blockGlitchOdds) {
+          const bx = c * blockSize;
+          const by = r * blockSize;
+
+          const roll = rnd();
+          if (roll < 0.4) {
+            // average colors (downsample)
+            let sumR = 0,
+              sumG = 0,
+              sumB = 0,
+              count = 0;
+            for (let dy = 0; dy < blockSize; dy++) {
+              for (let dx = 0; dx < blockSize; dx++) {
+                const px = bx + dx;
+                const py = by + dy;
+                if (px < w && py < h) {
+                  const idx = (py * w + px) * 4;
+                  sumR += data[idx];
+                  sumG += data[idx + 1];
+                  sumB += data[idx + 2];
+                  count++;
+                }
+              }
+            }
+            const avgR = Math.round(sumR / count);
+            const avgG = Math.round(sumG / count);
+            const avgB = Math.round(sumB / count);
+
+            for (let dy = 0; dy < blockSize; dy++) {
+              for (let dx = 0; dx < blockSize; dx++) {
+                const px = bx + dx;
+                const py = by + dy;
+                if (px < w && py < h) {
+                  const idx = (py * w + px) * 4;
+                  data[idx] = avgR;
+                  data[idx + 1] = avgG;
+                  data[idx + 2] = avgB;
+                }
+              }
+            }
+          } else if (roll < 0.7) {
+            // color shift / invert block
+            const rOffset = (rnd() - 0.5) * 120 * chaos;
+            const gOffset = (rnd() - 0.5) * 120 * chaos;
+            const bOffset = (rnd() - 0.5) * 120 * chaos;
+            for (let dy = 0; dy < blockSize; dy++) {
+              for (let dx = 0; dx < blockSize; dx++) {
+                const px = bx + dx;
+                const py = by + dy;
+                if (px < w && py < h) {
+                  const idx = (py * w + px) * 4;
+                  data[idx] = Math.max(0, Math.min(255, data[idx] + rOffset));
+                  data[idx + 1] = Math.max(
+                    0,
+                    Math.min(255, data[idx + 1] + gOffset),
+                  );
+                  data[idx + 2] = Math.max(
+                    0,
+                    Math.min(255, data[idx + 2] + bOffset),
+                  );
+                }
+              }
+            }
+          } else {
+            // block duplication / copy neighbor
+            const sourceCol = Math.max(
+              0,
+              Math.min(cols - 1, c + (rnd() < 0.5 ? -1 : 1)),
+            );
+            const sbx = sourceCol * blockSize;
+            for (let dy = 0; dy < blockSize; dy++) {
+              for (let dx = 0; dx < blockSize; dx++) {
+                const px = bx + dx;
+                const py = by + dy;
+                const spx = sbx + dx;
+                if (px < w && py < h && spx < w) {
+                  const idx = (py * w + px) * 4;
+                  const sIdx = (py * w + spx) * 4;
+                  data[idx] = data[sIdx];
+                  data[idx + 1] = data[sIdx + 1];
+                  data[idx + 2] = data[sIdx + 2];
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    ctx.putImageData(src, 0, 0);
+  },
+  feedbackLoops(ctx, w, h, rnd, chaos, input = {}) {
+    const tmp = document.createElement("canvas");
+    tmp.width = w;
+    tmp.height = h;
+    const tCtx = tmp.getContext("2d");
+    tCtx.drawImage(ctx.canvas, 0, 0);
+
+    const steps = 3 + Math.floor(chaos * 8);
+    const scale = 0.95 - chaos * 0.08;
+    const angle = (rnd() - 0.5) * 0.15 * chaos;
+    const opacity = 0.4 + chaos * 0.45;
+    const voidPull = input.voidPull || 0;
+
+    const blendModes = [
+      "source-over",
+      "difference",
+      "screen",
+      "color-dodge",
+      "multiply",
+    ];
+    const modeIdx = Math.floor(rnd() * blendModes.length);
+    ctx.globalCompositeOperation = blendModes[modeIdx];
+
+    ctx.save();
+    for (let i = 0; i < steps; i++) {
+      ctx.globalAlpha = opacity * Math.pow(0.85, i);
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(angle + voidPull * 0.05);
+      ctx.scale(scale, scale);
+      ctx.translate(-w / 2, -h / 2);
+      ctx.drawImage(tmp, 0, 0);
+    }
+    ctx.restore();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1.0;
+  },
+  liquidDisplace(ctx, w, h, rnd, chaos, input = {}) {
+    const src = ctx.getImageData(0, 0, w, h);
+    const out = ctx.createImageData(w, h);
+    const srcData = src.data;
+    const outData = out.data;
+
+    const dx = (input.x || 0) / (input.viewW || w || 1);
+    const dy = (input.y || 0) / (input.viewH || h || 1);
+    const voidPull = input.voidPull || 0;
+
+    const frequency = 0.01 + dx * 0.05;
+    const amplitude = (5 + dy * 40) * (1 + voidPull);
+
+    const phaseR = rnd() * Math.PI * 2;
+    const phaseG = rnd() * Math.PI * 2;
+    const phaseB = rnd() * Math.PI * 2;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+
+        const offsetXR = Math.sin(y * frequency + phaseR) * amplitude;
+        const offsetYR = Math.cos(x * frequency + phaseR) * amplitude;
+
+        const offsetXG =
+          Math.sin(y * (frequency * 1.2) + phaseG) * (amplitude * 0.9);
+        const offsetYG =
+          Math.cos(x * (frequency * 0.8) + phaseG) * (amplitude * 0.9);
+
+        const offsetXB =
+          Math.sin(y * (frequency * 0.7) + phaseB) * (amplitude * 1.1);
+        const offsetYB =
+          Math.cos(x * (frequency * 1.3) + phaseB) * (amplitude * 1.1);
+
+        const rx = Math.min(w - 1, Math.max(0, Math.round(x + offsetXR)));
+        const ry = Math.min(h - 1, Math.max(0, Math.round(y + offsetYR)));
+        const rIdx = (ry * w + rx) * 4;
+
+        const gx = Math.min(w - 1, Math.max(0, Math.round(x + offsetXG)));
+        const gy = Math.min(h - 1, Math.max(0, Math.round(y + offsetYG)));
+        const gIdx = (gy * w + gx) * 4;
+
+        const bx = Math.min(w - 1, Math.max(0, Math.round(x + offsetXB)));
+        const by = Math.min(h - 1, Math.max(0, Math.round(y + offsetYB)));
+        const bIdx = (by * w + bx) * 4;
+
+        outData[i] = srcData[rIdx];
+        outData[i + 1] = srcData[gIdx + 1];
+        outData[i + 2] = srcData[bIdx + 2];
+        outData[i + 3] = srcData[i + 3];
+      }
+    }
+    ctx.putImageData(out, 0, 0);
+  },
+  recursiveSort(ctx, w, h, rnd, chaos) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+
+    function getBrightness(x, y) {
+      const idx = (y * w + x) * 4;
+      return (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+    }
+
+    function sortRow(y, startX, endX) {
+      const run = [];
+      for (let x = startX; x < endX; x++) {
+        const i = (y * w + x) * 4;
+        run.push([data[i], data[i + 1], data[i + 2], data[i + 3]]);
+      }
+      run.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
+      for (let x = startX; x < endX; x++) {
+        const i = (y * w + x) * 4;
+        const p = run[x - startX];
+        data[i] = p[0];
+        data[i + 1] = p[1];
+        data[i + 2] = p[2];
+        data[i + 3] = p[3];
+      }
+    }
+
+    function sortCol(x, startY, endY) {
+      const run = [];
+      for (let y = startY; y < endY; y++) {
+        const i = (y * w + x) * 4;
+        run.push([data[i], data[i + 1], data[i + 2], data[i + 3]]);
+      }
+      run.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
+      for (let y = startY; y < endY; y++) {
+        const i = (y * w + x) * 4;
+        const p = run[y - startY];
+        data[i] = p[0];
+        data[i + 1] = p[1];
+        data[i + 2] = p[2];
+        data[i + 3] = p[3];
+      }
+    }
+
+    function sortBlock(bx, by, bw, bh, depth) {
+      if (depth > 4 || bw < 16 || bh < 16) return;
+
+      let sum = 0;
+      const sampleCount = 10;
+      for (let s = 0; s < sampleCount; s++) {
+        const sx = bx + Math.floor(rnd() * bw);
+        const sy = by + Math.floor(rnd() * bh);
+        sum += getBrightness(Math.min(w - 1, sx), Math.min(h - 1, sy));
+      }
+      const avg = sum / sampleCount;
+
+      const sortThreshold = (90 + (5 - depth) * 15) * (1 - chaos * 0.45);
+
+      if (avg > sortThreshold) {
+        const sortDirection = rnd() < 0.5;
+        if (sortDirection) {
+          for (let y = by; y < by + bh; y += 2) {
+            if (y >= h) break;
+            sortRow(y, bx, Math.min(w, bx + bw));
+          }
+        } else {
+          for (let x = bx; x < bx + bw; x += 2) {
+            if (x >= w) break;
+            sortCol(x, by, Math.min(h, by + bh));
+          }
+        }
+      }
+
+      const hw = Math.floor(bw / 2);
+      const hh = Math.floor(bh / 2);
+      sortBlock(bx, by, hw, hh, depth + 1);
+      sortBlock(bx + hw, by, hw, hh, depth + 1);
+      sortBlock(bx, by + hh, hw, hh, depth + 1);
+      sortBlock(bx + hw, by + hh, hw, hh, depth + 1);
+    }
+
+    sortBlock(0, 0, w, h, 0);
+    ctx.putImageData(imgData, 0, 0);
+  },
 };
 
 const EFFECT_NAMES = Object.keys(EFFECTS);
@@ -336,9 +890,17 @@ const EFFECT_NAMES = Object.keys(EFFECTS);
  * @param {number} opts.chaos — 0..1 chaos amount
  * @returns {{ blob: Blob, mutations: string[] }}
  */
-export async function mutateImage(blob, type, { rnd, chaos } = {}) {
+export async function maybeMutateImage(blob, type, { rnd, chaos, input } = {}) {
+  // odds scale with chaos: ~15% at rest → 100% at max chaos (ensures visual feedback)
+  const odds = 0.15 + chaos * 0.85;
+  if (rnd() > odds) return { blob, mutations: [] };
+
   let img;
-  try { img = await loadImage(blob); } catch { return { blob, mutations: [] }; }
+  try {
+    img = await loadImage(blob);
+  } catch {
+    return { blob, mutations: [] };
+  }
 
   const canvas = document.createElement("canvas");
   canvas.width = img.naturalWidth || img.width;
@@ -347,17 +909,18 @@ export async function mutateImage(blob, type, { rnd, chaos } = {}) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0);
 
-  // Mutation count scales with chaos: 1 at rest → up to 3 at max
-  const count = chaos < 0.3 ? 1 : chaos < 0.7 ? (rnd() < chaos ? 2 : 1) : 2 + Math.floor(rnd() * 2);
+  // High chaos stacks up to 3 mutations; medium chaos stacks up to 2
   const fired = [];
-
+  const count = chaos > 0.85 ? 3 : chaos > 0.5 && rnd() < chaos ? 2 : 1;
   for (let n = 0; n < count; n++) {
-    // Avoid repeating the same effect
-    const available = EFFECT_NAMES.filter(e => !fired.includes(e));
-    if (!available.length) break;
-    const name = available[Math.floor(rnd() * available.length)];
-    try { EFFECTS[name](ctx, canvas.width, canvas.height, rnd, chaos); fired.push(name); }
-    catch { /* tainted canvas / other error — skip */ }
+    const name = EFFECT_NAMES[Math.floor(rnd() * EFFECT_NAMES.length)];
+    if (fired.includes(name)) continue;
+    try {
+      EFFECTS[name](ctx, canvas.width, canvas.height, rnd, chaos, input);
+      fired.push(name);
+    } catch {
+      /* skip a mutation that throws (e.g. tainted canvas) */
+    }
   }
 
   if (!fired.length) return { blob, mutations: [] };
@@ -367,5 +930,5 @@ export async function mutateImage(blob, type, { rnd, chaos } = {}) {
   return { blob: outBlob || blob, mutations: fired };
 }
 
-// Keep the old export name for backward compat (used as bonus layer at high chaos)
-export { mutateImage as maybeMutateImage };
+// Keep the old export name for backward compat
+export { maybeMutateImage as mutateImage };
