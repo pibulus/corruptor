@@ -7,13 +7,21 @@
   export let open = false;
 
   const dispatch = createEventDispatcher();
-  
+
+  let modal;
+
+  // Mark seen, then play the modal's close-out animation before unmount
+  // (falls back to instant dispatch if the ref isn't ready).
   function proceed() {
-    dispatch("seen");
+    if (modal && typeof modal.requestClose === "function") {
+      modal.requestClose();
+    } else {
+      dispatch("seen");
+    }
   }
 </script>
 
-<Modal {open} title="Corruptor" icon="🧠" on:close>
+<Modal bind:this={modal} {open} title="Corruptor" icon="🧠" on:close={() => dispatch("seen")}>
   <div class="space-y-4">
     <div class="mb-2 flex justify-center">
       <div class="mascot-wrapper">
