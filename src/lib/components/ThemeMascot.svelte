@@ -33,9 +33,9 @@
     </linearGradient>
   </defs>
   <use href={brainUrl + "#mascot-background"} fill="url(#{gid})" />
-  <use href={brainUrl + "#mascot-body-path"} fill="#000" />
-  <use href={brainUrl + "#mascot-eye-left-path"} fill="#000" />
-  <use href={brainUrl + "#mascot-eye-right-path"} fill="#000" />
+  <use href={brainUrl + "#mascot-body-path"} fill="var(--mascot-ink, #000000)" />
+  <use href={brainUrl + "#mascot-eye-left-path"} fill="var(--mascot-ink, #000000)" />
+  <use href={brainUrl + "#mascot-eye-right-path"} fill="var(--mascot-ink, #000000)" />
 </svg>
 
 <style>
