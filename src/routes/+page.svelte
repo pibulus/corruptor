@@ -1,6 +1,7 @@
 <script>
   import { Mascot } from "$lib/components/mascot";
   import PageLayout from "$lib/components/layout/PageLayout.svelte";
+  // import FloatingHexagons from "$lib/components/FloatingHexagons.svelte";
   import AnimatedTitle from "$lib/components/AnimatedTitle.svelte";
   import FooterComponent from "$lib/components/FooterComponent.svelte";
   import {
@@ -14,6 +15,7 @@
   import UnlockModal from "$lib/components/UnlockModal.svelte";
   import AboutModal from "$lib/components/AboutModal.svelte";
   import OptionsModal from "$lib/components/OptionsModal.svelte";
+  import IntroModal from "$lib/components/IntroModal.svelte";
   import ShrinkConfetti from "$lib/components/ShrinkConfetti.svelte";
   import GlitchTexture from "$lib/components/GlitchTexture.svelte";
   import Spectrogram from "$lib/components/Spectrogram.svelte";
@@ -25,7 +27,7 @@
     recordHistory,
     clearHistory,
   } from "$lib/services/historyService.js";
-  import { tick, onDestroy } from "svelte";
+  import { tick, onDestroy, onMount } from "svelte";
   import {
     soundDrop,
     soundShrink,
@@ -64,6 +66,7 @@
   let showUnlock = false;
   let showAbout = false;
   let showOptions = false;
+  let showIntro = false;
   /** @type {Array<{name,inputSize,outputSize,blob,note,kind,text?,error?}>} */
   let results = [];
 
@@ -202,8 +205,10 @@
     }, 2600);
   }
 
+  let lastInputContext = {};
+
   // Drop or pick → remember the files, then corrupt at roll 0 (fresh draw).
-  async function handleFiles(fileList) {
+  async function handleFiles(fileList, input = {}) {
     const files = [...fileList];
     if (!files.length) return;
     error = "";
@@ -217,6 +222,7 @@
       return;
     }
 
+    lastInputContext = input;
     lastFiles = files;
     roll = 0;
     await runCorrupt();
@@ -247,6 +253,7 @@
       const { results: out, reading } = await corrupt(files, {
         amount,
         roll,
+        input: lastInputContext,
         onProgress: (p) => {
           determinate = true;
           progress = p;
@@ -288,12 +295,33 @@
     e.preventDefault();
     dragOver = false;
     dragCounter = 0;
-    handleFiles(e.dataTransfer.files);
+    handleFiles(e.dataTransfer.files, {
+      x: e.clientX,
+      y: e.clientY,
+      shift: e.shiftKey,
+      alt: e.altKey,
+    });
   }
 
   function onPick(e) {
-    handleFiles(e.target.files);
+    handleFiles(e.target.files, {
+      x: typeof window !== "undefined" ? window.innerWidth / 2 : 0,
+      y: typeof window !== "undefined" ? window.innerHeight / 2 : 0,
+      shift: e.shiftKey,
+      alt: e.altKey,
+    });
     e.target.value = "";
+  }
+
+  onMount(() => {
+    if (localStorage.getItem("corruptor_intro_seen") !== "true") {
+      showIntro = true;
+    }
+  });
+
+  function dismissIntro() {
+    showIntro = false;
+    localStorage.setItem("corruptor_intro_seen", "true");
   }
 
   onDestroy(() => {
@@ -307,10 +335,12 @@
 </script>
 
 <GlitchTexture />
+<!-- <FloatingHexagons /> -->
 
 <PageLayout>
   <div
-    class="flex w-full flex-col items-center gap-5"
+    class="flex w-full flex-col items-center gap-8 app-chaos-container"
+    style="--chaos: {amount / 99}"
     on:dragenter={handleDragEnter}
     on:dragleave={handleDragLeave}
     on:dragover|preventDefault
@@ -327,6 +357,8 @@
       {#if eggQuip}
         <span class="egg-bubble" aria-hidden="true">{eggQuip}</span>
       {/if}
+
+
 
       <!-- Chromatic-aberration echoes: two tinted copies of the mascot art,
            sliding/slicing continuously behind the live guy (hexbloop technique).
@@ -349,71 +381,78 @@
 
     <AnimatedTitle />
 
-    <!-- Drop zone — fused with progress + toast (TalkType pattern) -->
-    <label
-      for="file-input"
-      class="drop"
-      class:drop-over={dragOver}
+    <!-- Unified Control Deck: Drop zone + Chaos options in one board (Vibe Polish) -->
+    <div
+      class="control-deck"
+      class:drag-over={dragOver}
       class:drop-busy={phase === "busy"}
       class:drop-done={phase === "done"}
-      style="--progress: {Math.round(progress * 100)}%"
+      
     >
-      <input
-        id="file-input"
-        type="file"
-        multiple
-        class="sr-only"
-        aria-label="Choose files to wreck"
-        on:change={onPick}
-      />
+      <label
+        for="file-input"
+        class="drop-area"
+        style="--progress: {Math.round(progress * 100)}%"
+        on:dragover|preventDefault={() => (dragOver = true)}
+        on:dragleave={() => (dragOver = false)}
+        on:drop={onDrop}
+      >
+        <input
+          id="file-input"
+          type="file"
+          multiple
+          class="sr-only"
+          aria-label="Choose files to wreck"
+          on:change={onPick}
+        />
 
-      <!-- progress fill sweeps across the zone -->
-      <span
-        class="drop-fill"
-        class:indeterminate={phase === "busy" && !determinate}
-        aria-hidden="true"
-      ></span>
+        <!-- progress fill sweeps across the zone -->
+        <span
+          class="drop-fill"
+          class:indeterminate={phase === "busy" && !determinate}
+          aria-hidden="true"
+        ></span>
 
-      <!-- center text swaps per phase -->
-      <span class="drop-content">
-        {#if phase === "busy"}
-          <span class="drop-text">{busyLabel}</span>
-        {:else if phase === "done"}
-          <span class="drop-text">{toast}</span>
-        {:else}
-          <span class="drop-text">drop a copy of something</span>
-          <span class="drop-sub">make it worse</span>
-        {/if}
-      </span>
-    </label>
-
-    <!-- The ONE option: the chaos slider + the cosmic re-roll -->
-    <div class="chaos">
-      <label class="chaos-label" for="chaos">
-        chaos — gentle wonk
-        <span aria-hidden="true">←——→</span> total annihilation
+        <!-- center text swaps per phase -->
+        <span class="drop-content">
+          {#if phase === "busy"}
+            <span class="drop-text">{busyLabel}</span>
+          {:else if phase === "done"}
+            <span class="drop-text">{toast}</span>
+          {:else}
+            <span class="drop-text">drop a copy of something</span>
+            <span class="drop-sub">make it worse</span>
+          {/if}
+        </span>
       </label>
-      <input
-        id="chaos"
-        type="range"
-        min="0"
-        max="99"
-        bind:value={amount}
-        on:change={() => lastFiles && (roll = 0, runCorrupt())}
-        aria-label="Chaos amount"
-      />
-      <div class="chaos-row">
-        <span class="chaos-meter" aria-hidden="true">{meter}</span>
-        <span style="flex:1"></span>
-        <button
-          class="reroll"
-          on:click={reroll}
-          disabled={!lastFiles || phase === "busy"}
-        >🎲 re-curse</button>
+
+      <!-- The ONE option: the chaos slider + the cosmic re-roll -->
+      <div class="chaos-controls">
+        <label class="chaos-label" for="chaos">
+          chaos — gentle wonk ↔ total annihilation
+        </label>
+        <input
+          id="chaos"
+          type="range"
+          min="0"
+          max="99"
+          bind:value={amount}
+          on:change={() => lastFiles && (roll = 0, runCorrupt())}
+          aria-label="Chaos amount"
+        />
+        <div class="chaos-row">
+          <span class="chaos-meter" aria-hidden="true">{meter}</span>
+          <span style="flex:1"></span>
+          <button
+            class="reroll"
+            on:click={reroll}
+            disabled={!lastFiles || phase === "busy"}
+          >🎲 re-curse</button>
+        </div>
+        {#if omenText}
+          <p class="omen">{omenText}</p>
+        {/if}
       </div>
-      {#if omenText}
-        <p class="omen">{omenText}</p>
-      {/if}
     </div>
 
     {#if error}
@@ -432,11 +471,10 @@
             <img
               class="cursed-media"
               src={heroUrl}
-              alt="your cursed image"
+              alt="cursed result"
               on:error={(e) => (e.target.style.display = "none")}
             />
           {:else if hero.kind === "video"}
-            <!-- svelte-ignore a11y-media-has-caption -->
             <video class="cursed-media" src={heroUrl} controls autoplay muted loop playsinline></video>
           {:else if hero.kind === "audio"}
             <div class="cursed-audio">
@@ -485,7 +523,6 @@
         {#if heardUrl}
           <div class="heard">
             <span class="heard-label">🔮 this image, as sound — spectrogram it to see the picture</span>
-            <!-- svelte-ignore a11y-media-has-caption -->
             <audio src={heardUrl} controls autoplay></audio>
           </div>
         {/if}
@@ -544,6 +581,7 @@
 <AboutModal open={showAbout} on:close={() => (showAbout = false)} />
 <OptionsModal open={showOptions} on:close={() => (showOptions = false)} />
 <UnlockModal open={showUnlock} on:close={() => (showUnlock = false)} />
+<IntroModal open={showIntro} on:close={dismissIntro} on:seen={dismissIntro} />
 
 <ShrinkConfetti bind:this={confetti} />
 
@@ -551,8 +589,8 @@
   .mascot-slot {
     /* big hero mascot, matching talktype/ziplist (~256px desktop) */
     position: relative;
-    width: clamp(180px, 42vw, 256px);
-    height: clamp(180px, 42vw, 256px);
+    width: clamp(176px, 42vw, 256px);
+    height: clamp(176px, 42vw, 256px);
     transform-origin: center bottom;
     will-change: transform;
     /* breathe more — the portable engine reads these float vars. A bigger,
@@ -563,6 +601,7 @@
     --mascot-float-scale: 1.012;
     --mascot-float-speed: 4.6s;
   }
+
 
   /* smooth the aberration as chaos changes (the glitch filters live below) */
   .mascot-slot :global(.mascot-svg) {
@@ -831,7 +870,8 @@
     .mascot-slot.popping {
       animation: none;
     }
-    .drop:active,
+    .control-deck:active,
+    .drop-area:active,
     .dl:active,
     .dl:hover {
       transform: none;
@@ -841,83 +881,98 @@
     }
   }
 
-  .drop {
+  /* ── Unified Control Deck (Vibe Polish & Merged Layout) ── */
+  .control-deck {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    padding: 1.1rem;
+    border-radius: 20px;
+    border: 2px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.25);
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.015) 2px, rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.015) 4px),
+      rgba(8, 12, 8, 0.55);
+    backdrop-filter: blur(2px);
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.12s ease;
+  }
+
+  .control-deck.drag-over {
+    border-color: var(--ds-accent-color, #ff00ff);
+    box-shadow:
+      inset 0 0 24px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.1),
+      0 0 20px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.25);
+  }
+
+  .drop-area {
     position: relative;
     overflow: hidden;
     width: 100%;
-    min-height: 96px;
+    min-height: 84px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.15rem;
     cursor: crosshair;
     border-radius: 12px;
-    /* toxic acid-green dashed edge over a dark slab with faint scanlines */
-    border: 1.5px dashed rgba(57, 255, 20, 0.5);
-    background:
-      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(57, 255, 20, 0.025) 2px, rgba(57, 255, 20, 0.025) 4px),
-      rgba(8, 12, 8, 0.55);
-    backdrop-filter: blur(2px);
+    /* dashed edge over dark background */
+    border: 1.5px dashed rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.35);
+    background: rgba(0, 0, 0, 0.25);
     transition:
       border-color 0.18s ease,
-      background 0.18s ease,
-      box-shadow 0.18s ease,
-      transform 0.12s ease;
-  }
-  .drop:hover {
-    border-color: rgba(57, 255, 20, 0.95);
-    box-shadow:
-      inset 0 0 24px rgba(57, 255, 20, 0.1),
-      0 0 16px rgba(57, 255, 20, 0.25);
-  }
-  /* micro-bounce — tactile squish on press (Comeau one-liner) */
-  .drop:active {
-    transform: scale(0.985);
-  }
-  .drop-over {
-    border-color: var(--ds-accent-color, #ff00ff);
-    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.12);
-    box-shadow:
-      inset 0 0 40px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.15),
-      0 0 30px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.2);
-    transform: scale(1.01);
-  }
-  .drop-busy {
-    border-style: solid;
-    border-color: var(--ds-accent-color, #ff00ff);
-  }
-  .drop-done {
-    border-style: solid;
-    border-color: var(--ds-accent-color, #ff00ff);
-    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.06);
+      background 0.18s ease;
   }
 
-  /* the sweeping progress fill (behind the text) */
+  .drop-area:hover {
+    border-color: var(--ds-primary-color, #00ffff);
+    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.05);
+  }
+
+  .control-deck.drag-over .drop-area {
+    border-color: var(--ds-accent-color, #ff00ff);
+    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.08);
+  }
+
+  .control-deck.drop-busy .drop-area {
+    border-style: solid;
+    border-color: var(--ds-accent-color, #ff00ff);
+  }
+
+  .control-deck.drop-done .drop-area {
+    border-style: solid;
+    border-color: var(--ds-accent-color, #ff00ff);
+    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.04);
+  }
+
+  /* the sweeping progress fill */
   .drop-fill {
     position: absolute;
     inset: 0;
     width: var(--progress, 0%);
     background: linear-gradient(
       90deg,
-      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.18),
-      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.32)
+      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.12),
+      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.22)
     );
     transition: width 0.3s ease;
     pointer-events: none;
   }
-  /* fast/unknown-length ops: a gentle indeterminate shimmer across the whole zone */
+
   .drop-fill.indeterminate {
     width: 100%;
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.22) 50%,
+      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.15) 50%,
       transparent 100%
     );
     background-size: 220% 100%;
     animation: drop-shimmer 1.1s ease-in-out infinite;
   }
+
   @keyframes drop-shimmer {
     0% {
       background-position: 120% 0;
@@ -933,65 +988,61 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.15rem;
     text-align: center;
-    /* keep the whole zone one drag target — no dragleave flicker over the text */
     pointer-events: none;
   }
+
   .drop-text {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 700;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.15em;
     text-transform: uppercase;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    color: rgba(57, 255, 20, 0.85);
+    color: var(--ds-primary-color, #00ffff);
   }
+
   .drop-sub {
     font-size: 0.95rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    color: #39ff14;
-    /* faint chromatic split on the toxic text */
-    text-shadow: -1px 0 rgba(255, 0, 255, 0.6), 1px 0 rgba(0, 255, 255, 0.6);
+    color: var(--ds-accent-color, #ff00ff);
+    text-shadow: -1px 0 rgba(0, 255, 255, 0.4), 1px 0 rgba(255, 0, 255, 0.4);
   }
 
-  /* ── the ONE option: chaos slider + cosmic re-roll ── */
-  .chaos {
-    width: 100%;
+  .chaos-controls {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding: 1rem 1.1rem;
-    border-radius: 18px;
-    border: 2px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.25);
-    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.05);
+    gap: 0.55rem;
   }
+
   .chaos-label {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     letter-spacing: 0.02em;
-    /* muted ink — sits in the void palette rather than a free-floating hex */
     color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.45);
     font-weight: 600;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
   }
-  .chaos input[type="range"] {
+
+  .chaos-controls input[type="range"] {
     width: 100%;
     accent-color: var(--ds-accent-color, #ff00ff);
     cursor: pointer;
   }
+
   .chaos-row {
     display: flex;
     align-items: center;
     gap: 0.6rem;
   }
+
   .chaos-meter {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 1.05rem;
     letter-spacing: 0.12em;
     line-height: 1;
-    /* interpolates between primary (cyan) at low chaos and accent (magenta) at
-       high chaos — the meter IS the spectrum, so the colour is the data */
     color: color-mix(
       in srgb,
       var(--ds-primary-color, #00ffff) calc(100% - var(--chaos, 0) * 100%),
@@ -1003,12 +1054,12 @@
       0 0 8px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.3);
     user-select: none;
   }
+
   .reroll {
     border-radius: 999px;
     background: var(--ds-accent-color, #ff00ff);
     color: #fff;
-    /* 44px minimum touch target */
-    min-height: 44px;
+    min-height: 40px;
     padding: 0 1rem;
     font-size: 0.85rem;
     font-weight: 800;
@@ -1016,17 +1067,21 @@
       transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
       filter 0.15s ease;
   }
+
   .reroll:hover:not(:disabled) {
     transform: translateY(-1px);
     filter: brightness(1.12);
   }
+
   .reroll:active:not(:disabled) {
     transform: scale(0.94);
   }
+
   .reroll:disabled {
     opacity: 0.4;
     cursor: default;
   }
+
   .omen {
     margin: 0;
     font-size: 0.8rem;
@@ -1275,5 +1330,34 @@
     font-size: 0.875rem;
     font-weight: 600;
     color: #ff8080;
+  }
+
+  /* ── UI Aberration & Jitter ── */
+  .app-chaos-container {
+    filter: hue-rotate(calc(var(--chaos, 0) * 12deg)) contrast(calc(1 + var(--chaos, 0) * 0.1));
+    transition: filter 0.1s ease;
+    animation: ui-jitter calc(12s - var(--chaos, 0) * 11s) steps(1) infinite;
+    will-change: transform, filter;
+  }
+
+  @keyframes ui-jitter {
+    0%,
+    94%,
+    100% {
+      transform: none;
+    }
+    95% {
+      transform: translate(calc(var(--chaos, 0) * 2px), calc(var(--chaos, 0) * -1px)) skewX(calc(var(--chaos, 0) * 0.4deg));
+    }
+    97% {
+      transform: translate(calc(var(--chaos, 0) * -2px), calc(var(--chaos, 0) * 1px)) skewX(calc(var(--chaos, 0) * -0.4deg));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-chaos-container {
+      animation: none;
+      filter: none;
+    }
   }
 </style>

@@ -52,22 +52,15 @@
     position: relative;
     transform-origin: center;
     padding: 0.1em 0;
-    /* default: Corruptor cyan→magenta; theme overrides below */
-    background-image: linear-gradient(to bottom right, #00ffff, #ff00ff);
-  }
-
-  /* Theme-specific gradients (data-theme on <html>) */
-  :global(html[data-theme="vapor"]) .app-text {
-    background-image: linear-gradient(to bottom right, #ff6ad5, #7a5cff);
-  }
-  :global(html[data-theme="acid"]) .app-text {
-    background-image: linear-gradient(to bottom right, #39ff14, #14b8a6);
-  }
-  :global(html[data-theme="void"]) .app-text {
-    background-image: linear-gradient(to bottom right, #00ffff, #ff00ff);
-  }
-  :global(html[data-theme="static"]) .app-text {
-    background-image: linear-gradient(to bottom right, #a1a1aa, #d4d4d8);
+    /* GPU hints (canonical) */
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    /* tokenized per-theme gradient (set in theme-variables.css);
+       fallback = Corruptor cyan→magenta */
+    background-image: var(
+      --app-suffix-gradient,
+      linear-gradient(to bottom right, #00ffff, #ff00ff)
+    );
   }
 
   .app-suffix:hover .app-text {
@@ -94,6 +87,12 @@
     right: auto;
   }
 
+  @media (max-width: 1024px) {
+    .app-suffix {
+      font-size: calc(var(--suffix-size) * 0.97);
+    }
+  }
+
   @media (max-width: 640px) {
     .app-suffix {
       font-size: calc(var(--suffix-size) * 0.95);
@@ -101,6 +100,16 @@
     .bottom-right,
     .bottom-left {
       bottom: -0.8em;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .app-suffix {
+      font-size: calc(var(--suffix-size) * 0.9);
+    }
+    .bottom-right,
+    .bottom-left {
+      bottom: -0.72em;
     }
   }
 

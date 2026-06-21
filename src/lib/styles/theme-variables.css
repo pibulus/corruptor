@@ -13,6 +13,7 @@
 
   --ds-accent-color-rgb: 255, 0, 255;
   --ds-footer-surface-rgb: 10, 10, 10;
+  --app-suffix-gradient: linear-gradient(to bottom right, #00ffff, #ff00ff);
 }
 
 html[data-theme="void"] {
@@ -26,6 +27,7 @@ html[data-theme="void"] {
 
   --ds-accent-color-rgb: 255, 0, 255;
   --ds-footer-surface-rgb: 10, 10, 10;
+  --app-suffix-gradient: linear-gradient(to bottom right, #00ffff, #ff00ff);
 }
 
 html[data-theme="acid"] {
@@ -39,6 +41,7 @@ html[data-theme="acid"] {
 
   --ds-accent-color-rgb: 20, 184, 166;
   --ds-footer-surface-rgb: 5, 10, 5;
+  --app-suffix-gradient: linear-gradient(to bottom right, #39ff14, #14b8a6);
 }
 
 html[data-theme="static"] {
@@ -52,6 +55,7 @@ html[data-theme="static"] {
 
   --ds-accent-color-rgb: 212, 212, 216;
   --ds-footer-surface-rgb: 16, 16, 18;
+  --app-suffix-gradient: linear-gradient(to bottom right, #a1a1aa, #d4d4d8);
 }
 
 html[data-theme="vapor"] {
@@ -65,4 +69,5 @@ html[data-theme="vapor"] {
 
   --ds-accent-color-rgb: 122, 92, 255;
   --ds-footer-surface-rgb: 20, 9, 30;
+  --app-suffix-gradient: linear-gradient(to bottom right, #ff6ad5, #7a5cff);
 }

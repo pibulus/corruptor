@@ -13,8 +13,14 @@
 </script>
 
 <div class="title-container relative">
+  <!-- Extended breathing glow that goes way beyond text width (hexbloop style) -->
+  <span
+    class="absolute opacity-30 blur-2xl title-glow-bg -z-10"
+    style="left: -120px; right: -120px; top: -10px; bottom: -10px; pointer-events: none;"
+  ></span>
   <h1
-    class="staggered-text title-ink mb-1 cursor-default select-none text-center text-6xl font-black tracking-normal [font-feature-settings:'kern'_1] [font-kerning:normal] [font-variation-settings:'wght'_900,'opsz'_32] [letter-spacing:0] sm:text-7xl md:text-8xl"
+    class="staggered-text title-ink mb-1 cursor-default select-none text-center text-5xl font-black tracking-normal [font-feature-settings:'kern'_1] [font-kerning:normal] [font-variation-settings:'wght'_900,'opsz'_32] [letter-spacing:0] sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl relative group transition-all duration-300 hover:scale-[1.02] chromatic-title electric-flicker text-glitch-hover"
+    data-text={title}
     aria-label={title}
   >
     <span class="title-main-word">
@@ -142,6 +148,193 @@
     font-variation-settings: inherit;
   }
 
+  /* Breathing backdrop glow (Hexbloop style) */
+  .title-glow-bg {
+    background: linear-gradient(
+      to right,
+      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.22),
+      rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.22),
+      rgba(255, 110, 0, 0.15)
+    );
+    animation: breathingGlow 3.5s ease-in-out infinite alternate;
+    will-change: transform, opacity;
+  }
+
+  @keyframes breathingGlow {
+    0% {
+      opacity: 0.25;
+      transform: scale(0.95);
+    }
+    100% {
+      opacity: 0.6;
+      transform: scale(1.05);
+    }
+  }
+
+  /* Chromatic Aberration for Title (Hexbloop style, using CSS vars - subtled down) */
+  .chromatic-title {
+    position: relative;
+    display: inline-block;
+    animation: titleGlitchPulse 12s infinite;
+    overflow: visible;
+  }
+
+  .chromatic-title::before,
+  .chromatic-title::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100%;
+    z-index: -1;
+    overflow: visible;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0; /* initial opacity, fades in after stagger finishes */
+  }
+
+  .chromatic-title::before {
+    left: -1px;
+    text-shadow: 0.5px 0 var(--ds-accent-color, #ff00ff), 1px 0 rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.2);
+    animation: aberration-1 1.5s steps(4) infinite, fadeInAberration 0.6s ease-out 0.6s forwards;
+    mix-blend-mode: screen;
+    color: var(--ds-accent-color, #ff00ff);
+    transform: translateZ(0);
+    will-change: transform, clip-path;
+  }
+
+  .chromatic-title::after {
+    left: 1px;
+    text-shadow: -1px 0 var(--ds-primary-color, #00ffff), -1.5px 0 rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.2);
+    animation: aberration-2 1.5s steps(4) infinite, fadeInAberration 0.6s ease-out 0.6s forwards;
+    mix-blend-mode: screen;
+    color: var(--ds-primary-color, #00ffff);
+    transform: translateZ(0);
+    will-change: transform, clip-path;
+  }
+
+  @keyframes fadeInAberration {
+    to {
+      opacity: 0.55;
+    }
+  }
+
+  /* Glitch on hover */
+  .chromatic-title:hover {
+    animation: textGlitchHover 0.18s infinite;
+  }
+
+  .chromatic-title:hover::before,
+  .chromatic-title:hover::after {
+    animation-duration: 0.12s;
+    opacity: 0.75;
+  }
+
+  .electric-flicker {
+    animation: flickerEffect 8s infinite;
+  }
+
+  /* Aberration keyframes from Hexbloop (subtled down) */
+  @keyframes aberration-1 {
+    0%, 100% {
+      transform: translateX(-0.75px) translateY(0);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    }
+    25% {
+      transform: translateX(-0.25px) translateY(-0.25px);
+      clip-path: polygon(0 0, 100% 0, 100% 45%, 0 50%);
+    }
+    50% {
+      transform: translateX(0.5px) translateY(0.25px);
+      clip-path: polygon(0 20%, 100% 15%, 100% 85%, 0 80%);
+    }
+    75% {
+      transform: translateX(-0.5px) translateY(0.25px);
+      clip-path: polygon(0 40%, 100% 42%, 100% 100%, 0 100%);
+    }
+  }
+
+  @keyframes aberration-2 {
+    0%, 100% {
+      transform: translateX(0.75px) translateY(0);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    }
+    25% {
+      transform: translateX(0.5px) translateY(0.25px);
+      clip-path: polygon(0 55%, 100% 50%, 100% 100%, 0 100%);
+    }
+    50% {
+      transform: translateX(-0.25px) translateY(-0.25px);
+      clip-path: polygon(70% 0, 100% 0, 100% 100%, 65% 100%);
+    }
+    75% {
+      transform: translateX(0.75px) translateY(-0.25px);
+      clip-path: polygon(0 0, 100% 0, 100% 58%, 0 60%);
+    }
+  }
+
+  @keyframes flickerEffect {
+    0%, 100% { opacity: 1; }
+    92% { opacity: 1; }
+    93% { opacity: 0.8; filter: brightness(1.1) contrast(1.05); }
+    94% { opacity: 1; }
+    95% { opacity: 0.9; filter: brightness(0.97); }
+    96% { opacity: 1; filter: brightness(1.03); }
+  }
+
+  @keyframes titleGlitchPulse {
+    0%, 100% { transform: scale(1); }
+    93% { transform: scale(1.003) skewX(0.5deg); }
+    94% { transform: scale(0.997) skewX(-0.5deg); }
+    95% { transform: scale(1); }
+  }
+
+  @keyframes textGlitchHover {
+    0%, 100% {
+      text-shadow:
+        0.5px 0 var(--ds-accent-color),
+        -0.5px 0 var(--ds-primary-color),
+        0 0 3px rgba(255,255,255,0.3);
+      transform: skew(0deg);
+    }
+    10% {
+      text-shadow:
+        -1px 0 var(--ds-accent-color),
+        1px 0 var(--ds-primary-color),
+        0 0 5px rgba(var(--ds-accent-color-rgb), 0.3);
+      transform: skew(-0.5deg) translateX(-0.5px);
+    }
+    20% {
+      text-shadow:
+        0.75px 0.25px var(--ds-accent-color),
+        -0.75px -0.25px var(--ds-primary-color),
+        0 0 6px rgba(var(--ds-primary-color-rgb), 0.3);
+      transform: skew(0.25deg);
+    }
+    30% {
+      text-shadow:
+        -0.75px -0.25px var(--ds-accent-color),
+        0.75px 0.25px var(--ds-primary-color),
+        0 0 4px rgba(255,255,255,0.4);
+      transform: skew(0deg) translateX(0.5px);
+    }
+    40% {
+      text-shadow:
+        1.25px 0 var(--ds-accent-color),
+        -1.25px 0 var(--ds-primary-color),
+        0 0 8px rgba(255,255,0,0.3);
+      transform: skew(-0.25deg) scale(1.005);
+    }
+    55% {
+      text-shadow:
+        -0.5px 0.5px var(--ds-accent-color),
+        0.5px -0.5px var(--ds-primary-color),
+        0 0 5px rgba(0,255,0,0.3);
+      transform: skew(0.5deg) translateY(-0.25px);
+    }
+  }
+
   @media (max-width: 640px) {
     h1.staggered-text {
       font-size: 3rem;
@@ -171,6 +364,13 @@
       transform: none;
       animation: none;
       will-change: auto;
+    }
+    .chromatic-title::before,
+    .chromatic-title::after {
+      display: none;
+    }
+    .title-glow-bg {
+      display: none;
     }
   }
 </style>
