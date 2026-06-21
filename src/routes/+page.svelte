@@ -45,6 +45,21 @@
   let confetti; // ShrinkConfetti instance — burst() on big curses
   let mascotSlotEl; // for locating the burst origin
   let dragOver = false;
+  let dragCounter = 0;
+
+  function handleDragEnter(e) {
+    e.preventDefault();
+    dragCounter++;
+    dragOver = true;
+  }
+
+  function handleDragLeave(e) {
+    dragCounter--;
+    if (dragCounter <= 0) {
+      dragOver = false;
+      dragCounter = 0;
+    }
+  }
   let error = "";
   let showUnlock = false;
   let showAbout = false;
@@ -272,6 +287,7 @@
   function onDrop(e) {
     e.preventDefault();
     dragOver = false;
+    dragCounter = 0;
     handleFiles(e.dataTransfer.files);
   }
 
@@ -293,12 +309,19 @@
 <GlitchTexture />
 
 <PageLayout>
-  <div class="flex w-full flex-col items-center gap-5">
+  <div
+    class="flex w-full flex-col items-center gap-5"
+    on:dragenter={handleDragEnter}
+    on:dragleave={handleDragLeave}
+    on:dragover|preventDefault
+    on:drop={onDrop}
+  >
     <div
       bind:this={mascotSlotEl}
       class="mascot-slot glitchy"
       class:squeezing
       class:popping
+      class:drag-hover={dragOver}
       style="--pop-scale: {popScale}; --chaos: {amount / 99}"
     >
       {#if eggQuip}
@@ -334,9 +357,6 @@
       class:drop-busy={phase === "busy"}
       class:drop-done={phase === "done"}
       style="--progress: {Math.round(progress * 100)}%"
-      on:dragover|preventDefault={() => (dragOver = true)}
-      on:dragleave={() => (dragOver = false)}
-      on:drop={onDrop}
     >
       <input
         id="file-input"
@@ -549,6 +569,49 @@
     transition: filter 0.35s ease;
   }
 
+  /* ── DRAG HOVER — the mascot reacts to an incoming file ──
+     Leans in with a subtle scale-up + spring, intensifies all glitch layers.
+     The aberration ghosts get louder, the twitch speeds up, the chromatic split
+     widens, and a glow ring pulses as if the void is hungry. */
+  .mascot-slot.drag-hover {
+    transform: scale(1.06);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .mascot-slot.drag-hover .ab-echo {
+    /* ghosts at full intensity regardless of slider chaos */
+    opacity: 0.75;
+    animation-duration: 0.55s;
+  }
+  .mascot-slot.drag-hover :global(.mascot-svg) {
+    /* wider chromatic aberration drop-shadows + hungry glow */
+    filter:
+      drop-shadow(calc(-5px - var(--chaos, 0) * 8px) 0 0 rgba(0, 255, 255, 0.85))
+      drop-shadow(calc(5px + var(--chaos, 0) * 8px) 0 0 rgba(255, 0, 255, 0.85))
+      drop-shadow(0 0 28px rgba(0, 255, 255, 0.5))
+      drop-shadow(0 0 12px rgba(255, 0, 255, 0.35));
+    /* faster twitch — the void is excited */
+    animation: corrupt-twitch 2.4s steps(1) infinite;
+  }
+  /* pulse ring behind the mascot — the void opens to receive */
+  .mascot-slot.drag-hover::after {
+    content: "";
+    position: absolute;
+    inset: -6%;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 0, 255, 0.35);
+    box-shadow:
+      0 0 30px rgba(255, 0, 255, 0.2),
+      0 0 60px rgba(0, 255, 255, 0.12),
+      inset 0 0 20px rgba(0, 255, 255, 0.06);
+    pointer-events: none;
+    z-index: 0;
+    animation: void-pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes void-pulse {
+    0%, 100% { transform: scale(1); opacity: 0.6; }
+    50% { transform: scale(1.04); opacity: 1; }
+  }
+
   /* ── MOVING CHROMATIC ABERRATION (hexbloop technique) ──
      Two flat-color copies of the silhouette, behind the live mascot, each
      CONTINUOUSLY sliding + slicing (clip-path) on its own loop. mix-blend
@@ -614,6 +677,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .ab-echo { animation: none; opacity: 0.18; }
+    .mascot-slot.drag-hover { transform: none; transition: none; }
+    .mascot-slot.drag-hover :global(.mascot-svg) { animation: none; filter: drop-shadow(-3px 0 0 rgba(0,255,255,0.35)) drop-shadow(3px 0 0 rgba(255,0,255,0.35)); }
+    .mascot-slot.drag-hover::after { animation: none; opacity: 0.5; }
   }
 
   /* ── GLITCH TREATMENT (the cursed mascot) ──

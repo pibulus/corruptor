@@ -16,14 +16,30 @@
   .drop strong { color:var(--acc2); }
   .controls { margin:24px 0; padding:20px; background:var(--card); border-radius:14px; border:1px solid #2a2438; }
   label { display:block; font-size:13px; color:#9a93b5; margin-bottom:8px; }
-  input[type=range] { width:100%; accent-color:var(--acc); }
+  input[type=range] {
+    width:100%; accent-color:var(--acc); appearance:none; height:8px;
+    border-radius:4px; background:linear-gradient(to right, #2a2438 0%, var(--acc) 35%, var(--acc2) 70%, #ff2e88 85%, #fff 99%);
+    cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance:none; width:22px; height:22px; border-radius:6px;
+    background:var(--acc); border:3px solid #2a2438; cursor:pointer;
+    box-shadow:0 0 8px var(--acc); transition:.1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform:scale(1.15); }
+  input[type=range]::-moz-range-thumb {
+    width:22px; height:22px; border-radius:6px;
+    background:var(--acc); border:3px solid #2a2438; cursor:pointer;
+    box-shadow:0 0 8px var(--acc);
+  }
+  input[type=range]::-moz-range-track { background:transparent; }
   .row { display:flex; gap:10px; align-items:center; margin-top:16px; flex-wrap:wrap; }
   button { font:inherit; font-weight:700; border:none; border-radius:10px; padding:12px 18px; cursor:pointer; background:var(--acc); color:#fff; transition:.1s; }
   button:hover { transform:translateY(-1px); filter:brightness(1.1); }
   button.ghost { background:#2a2438; color:var(--fg); }
   button:disabled { opacity:.4; cursor:default; transform:none; }
   .amt { font-size:28px; font-weight:800; color:var(--acc); min-width:2ch; }
-  .intensity { font-size:12px; color:#6a6480; }
+  .intensity { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:1px; }
   .result { margin-top:24px; }
   .result img, .result video { max-width:100%; border-radius:12px; border:1px solid #2a2438; display:block; }
   .ztext { white-space:pre-wrap; word-break:break-word; background:var(--card); padding:16px; border-radius:12px; line-height:2.2; max-height:340px; overflow:auto; }
@@ -50,7 +66,7 @@
     <input id="slider" type="range" min="0" max="99" value="35" />
     <div class="row">
       <span class="amt" id="amtVal">35</span>
-      <span class="intensity" id="intVal"></span>
+      <span class="intensity" id="intVal">whisper</span>
       <span style="flex:1"></span>
       <button id="reroll" disabled>🎲 consult the void</button>
       <button id="dl" class="ghost" disabled>💾 keep the cursed one</button>
@@ -75,10 +91,21 @@ let lastResult = null;
 let lastURL = null;
 let roll = 0;
 
+function intensityTier(a) {
+  if (a <= 15) return { tier: 'whisper', color: '#6a6480' };
+  if (a <= 35) return { tier: 'stirring', color: '#a68cc4' };
+  if (a <= 55) return { tier: 'howling', color: '#e04e8c' };
+  if (a <= 75) return { tier: 'ritual', color: '#ff2e88' };
+  return { tier: 'void', color: '#ff6b6b' };
+}
+
 function showIntensity() {
   const a = +slider.value;
+  const t = intensityTier(a);
   amtVal.textContent = a;
-  intVal.textContent = `intensity ≈ ${sliderToIntensity(a).toFixed(4)}`;
+  intVal.textContent = t.tier;
+  intVal.style.color = t.color;
+  slider.style.accentColor = t.color;
 }
 showIntensity();
 slider.addEventListener('input', () => { showIntensity(); roll = 0; if (currentFile) run(); });
