@@ -121,6 +121,31 @@
 
   // Fused drop-zone state: idle | busy | done
   let phase = "idle";
+
+  // The cursed result is the whole payoff, but on ~800px desktops the tall
+  // hero pushes it below the fold with no cue. Reveal it with a minimal
+  // scroll (family pattern from talktype's waveform fix).
+  let cursedEl;
+  let cursedRevealTimer = null;
+  $: if (hero && cursedEl) scheduleCursedReveal();
+
+  function scheduleCursedReveal() {
+    if (cursedRevealTimer) return;
+    cursedRevealTimer = setTimeout(() => {
+      cursedRevealTimer = null;
+      try {
+        const reduceMotion = window.matchMedia?.(
+          "(prefers-reduced-motion: reduce)",
+        )?.matches;
+        cursedEl?.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "nearest",
+        });
+      } catch {
+        // Scrolling is a nicety — never let it break the corruption ritual.
+      }
+    }, 250);
+  }
   let busyLabel = "Corrupting…";
   let progress = 0; // 0..1, determinate
   let determinate = false; // true when we have real progress
@@ -372,7 +397,9 @@
         character="ghost"
         theme={$theme}
         {busy}
-        ariaLabel="Corruptor — choose a file to wreck"
+        ariaLabel={busy
+          ? "Corruptor mascot — corrupting your file"
+          : "Corruptor mascot — choose a file to wreck"}
         on:activate={() => {
           if (onMascotPoke()) document.getElementById("file-input")?.click();
         }}
@@ -463,7 +490,7 @@
 
     {#if hero}
       <!-- THE CURSED ONE — show it big (image/video/audio/text), the payoff -->
-      <div class="cursed w-full">
+      <div class="cursed w-full" bind:this={cursedEl}>
         <div class="cursed-stage">
           {#if hero.error}
             <p class="cursed-fail">☠ this one wouldn't break. some files are stubborn.</p>
@@ -586,6 +613,11 @@
 <ShrinkConfetti bind:this={confetti} />
 
 <style>
+  .cursed {
+    /* scrollIntoView respects this (unlike margin) — clears the fixed footer */
+    scroll-margin-bottom: 7rem;
+  }
+
   .mascot-slot {
     /* big hero mascot, matching talktype/ziplist (~256px desktop) */
     position: relative;
