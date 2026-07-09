@@ -1,11 +1,11 @@
 <!--
-  ThemeMascot — a tiny brain mascot rendered in a given Corruptor theme's
+  ThemeMascot — a tiny ghost mascot rendered in a given Corruptor theme's
   gradient, for the theme picker tiles (à la TalkType's ghost vibe swatches).
-  Uses the real brain silhouette + outline + eyes, filled with that theme's
+  Uses the real ghost silhouette + outline + eyes, filled with that theme's
   palette. Self-contained, no store; the gradient id is unique per (theme,uid).
 -->
 <script>
-  import brainUrl from "$lib/components/mascot/art/brain.svg?url";
+  import artUrl from "$lib/components/mascot/art/ghost.svg?url";
   import { mascotPalettes } from "$lib/mascotThemes.js";
 
   export let theme = "void";
@@ -32,10 +32,10 @@
       <stop offset="100%" stop-color={pal.end} />
     </linearGradient>
   </defs>
-  <use href={brainUrl + "#mascot-background"} fill="url(#{gid})" />
-  <use href={brainUrl + "#mascot-body-path"} fill="var(--mascot-ink, #000000)" />
-  <use href={brainUrl + "#mascot-eye-left-path"} fill="var(--mascot-ink, #000000)" />
-  <use href={brainUrl + "#mascot-eye-right-path"} fill="var(--mascot-ink, #000000)" />
+  <use href={artUrl + "#mascot-background"} fill="url(#{gid})" />
+  <use href={artUrl + "#mascot-body-path"} fill="var(--mascot-ink, #000000)" />
+  <use href={artUrl + "#mascot-eye-left-path"} fill="var(--mascot-ink, #000000)" />
+  <use href={artUrl + "#mascot-eye-right-path"} fill="var(--mascot-ink, #000000)" />
 </svg>
 
 <style>
