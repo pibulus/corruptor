@@ -395,6 +395,7 @@
       <Mascot
         bind:this={mascot}
         character="ghost"
+        eyes="twitchy"
         theme={$theme}
         {busy}
         ariaLabel={busy
