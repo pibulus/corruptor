@@ -10,13 +10,17 @@ The glitched-out, occult sibling of DrShrink. Same drag-into-the-mascot interact
 
 Corruptor applies format-aware, client-side corruption based on your file type:
 
-| Drop this                    | Get this                            | How it breaks                                                                         |
-| ---------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
-| **image** (jpg/png/webp/gif) | **JPEG databend**                   | format-aware byte-shifting (`mangle.js` + optional canvas RGB-shift/pixel-sort/etc.)  |
-| **text** (txt/md/code/json)  | **zalgo** text                      | insert combining diacritics                                                           |
-| **audio** (mp3/wav/m4a/ogg)  | **bitcrushed** / **glitched** audio | ffmpeg preset deck (`audioMangle.js` - vibrato, chorus, tremolo, pitch tear, stutter) |
-| **image** ("hear it" option) | **sonified** WAV                    | "hear your image" additive synthesis (spectrogram reveals the image)                  |
-| **anything else**            | **byte-rotted**                     | flip slider% of bytes ("too cursed to open, that's the point")                        |
+| Drop this                    | Get this                            | How it breaks                                                                                                                                                   |
+| ---------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **image** (jpg/png/webp)     | **canvas-cursed** / **databent**    | tiered effect deck (`mutations.js` — subtle→drastic gated by chaos), true JPEG databend layered past ~55 chaos with a decode-check so the output always renders |
+| **image** (gif)              | **palette-cursed**                  | global-color-table byte glitches (`mangle.js`) — animation survives, colors don't                                                                               |
+| **text** (txt/md/code/json)  | **cut-up / zalgo / vaporwave / …**  | 10-preset deck (`textMangle.js` — Burroughs cut-up, homoglyph, leetspeak, scramble, stutter, static, mirror, repetition), two stacked at high chaos             |
+| **audio** (mp3/wav/m4a/ogg)  | **bitcrushed** / **glitched** audio | ffmpeg preset deck (`audioMangle.js` — bitcrush, vinyl-warp, reversed, pitch-tear, robot-ring, stutter, drowned, haunted pre-echo), two stacked at high chaos   |
+| **video** (mp4/webm/mov)     | **frame-glitched** webm             | re-filmed through the canvas deck per frame (`videoMangle.js` — chaos breathes, burst frames) — always PLAYABLE, ≤20s; raw byte datamosh is the fallback        |
+| **image** ("hear it" option) | **sonified** WAV                    | "hear your image" additive synthesis (spectrogram reveals the image)                                                                                            |
+| **svg**                      | **vector-warped**                   | geometry jitter on path/shape coordinates — output is still a living SVG; palette possession past ~50 chaos                                                     |
+| **docx**                     | **exorcised** text                  | mammoth pulls the words out of the corpse, then the text deck curses them                                                                                       |
+| **anything else**            | **byte-rotted**                     | flip slider% of bytes ("too cursed to open, that's the point")                                                                                                  |
 
 ---
 

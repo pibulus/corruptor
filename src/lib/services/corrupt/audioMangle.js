@@ -14,6 +14,10 @@
 // fetch (CORS-blocked / fails on some hosts) and no SharedArrayBuffer requirement
 // (works without COOP/COEP headers, dev or prod, any origin). The two core files
 // are copied into static/ffmpeg/ by the prebuild script (see package.json).
+// MUST be the ESM core build: @ffmpeg/ffmpeg 0.12 boots a MODULE worker, which
+// import()s the core — the UMD build fails there ("failed to import
+// ffmpeg-core.js"). Pair with vite optimizeDeps.exclude for @ffmpeg/* or the
+// pre-bundler breaks the worker URL and load() hangs.
 const CORE_BASE = "/ffmpeg";
 
 // Race a promise against a timeout so a stuck ffmpeg load/exec fails fast and
@@ -34,19 +38,16 @@ let _ffmpeg = null;
 async function getFFmpeg(onProgress) {
   if (_ffmpeg) return _ffmpeg;
   const { FFmpeg } = await import("@ffmpeg/ffmpeg");
-  const { toBlobURL } = await import("@ffmpeg/util");
   const ff = new FFmpeg();
   if (onProgress) ff.on("progress", ({ progress }) => onProgress(progress));
+  // Direct same-origin URLs, no toBlobURL — blob: scripts trip CSP and the
+  // files are self-hosted anyway (DrShrink-proven pattern). ?v= busts caches
+  // holding the old UMD core (same filename, incompatible content).
+  const v = "0.12.6-esm";
   await withTimeout(
     ff.load({
-      coreURL: await toBlobURL(
-        `${CORE_BASE}/ffmpeg-core.js`,
-        "text/javascript",
-      ),
-      wasmURL: await toBlobURL(
-        `${CORE_BASE}/ffmpeg-core.wasm`,
-        "application/wasm",
-      ),
+      coreURL: `${CORE_BASE}/ffmpeg-core.js?v=${v}`,
+      wasmURL: `${CORE_BASE}/ffmpeg-core.wasm?v=${v}`,
     }),
     20000,
     "ffmpeg load",
@@ -114,6 +115,16 @@ const PRESETS = [
     const cut = pint(rnd, 400, 1400 - chaos * 300);
     return { name: "drowned", af: `lowpass=f=${cut},aecho=0.8:0.88:60:0.5` };
   },
+  // haunted: reverse → echo → reverse = PRE-echo. every sound swells out of
+  // silence before it happens. the classic backwards-reverb ghost trick.
+  (rnd, chaos) => {
+    const delay = pint(rnd, 80, 200 + chaos * 200);
+    const decay = (0.4 + chaos * 0.35).toFixed(2);
+    return {
+      name: "haunted",
+      af: `areverse,aecho=0.8:0.85:${delay}|${delay * 2}:${decay}|${(decay * 0.6).toFixed(2)},areverse`,
+    };
+  },
 ];
 
 /**
@@ -126,11 +137,15 @@ export async function mangleAudio(file, { rnd, chaos, onProgress } = {}) {
   const { fetchFile } = await import("@ffmpeg/util");
 
   // cosmos picks the preset; harder chaos can stack a SECOND preset on top
-  const preset = PRESETS[Math.floor(rnd() * PRESETS.length)](rnd, chaos);
+  // (a genuinely different one — offset the index so it can't double up)
+  const idx = Math.floor(rnd() * PRESETS.length);
+  const preset = PRESETS[idx](rnd, chaos);
   let af = preset.af;
   let note = preset.name;
   if (chaos > 0.6 && rnd() < chaos) {
-    const second = PRESETS[Math.floor(rnd() * PRESETS.length)](rnd, chaos);
+    let secondIdx = Math.floor(rnd() * (PRESETS.length - 1));
+    if (secondIdx >= idx) secondIdx++;
+    const second = PRESETS[secondIdx](rnd, chaos);
     af = `${af},${second.af}`;
     note = `${preset.name}+${second.name}`;
   }

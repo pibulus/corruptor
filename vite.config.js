@@ -3,6 +3,11 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [sveltekit()],
+  optimizeDeps: {
+    // @ffmpeg/ffmpeg boots a Worker via `new URL(..., import.meta.url)` —
+    // vite pre-bundling breaks that resolution and load() hangs forever.
+    exclude: ["@ffmpeg/ffmpeg", "@ffmpeg/util"],
+  },
   server: {
     port: 3007, // Default Corruptor dev port
     host: true, // allows access from other devices on the network

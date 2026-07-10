@@ -8,7 +8,7 @@
     "npm": ">=10.8.0"
   },
   "scripts": {
-    "copy:ffmpeg": "mkdir -p static/ffmpeg && cp node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.js node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm static/ffmpeg/",
+    "copy:ffmpeg": "mkdir -p static/ffmpeg && cp node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.wasm static/ffmpeg/",
     "dev": "npm run copy:ffmpeg && vite dev --port 3007 --host",
     "build": "npm run copy:ffmpeg && vite build",
     "preview": "vite preview",
