@@ -19,6 +19,7 @@
 
 import { mangle, setRng } from "./corrupt/mangle.js";
 import { gather, makeRng } from "./corrupt/entropy.js";
+import { mangleText } from "./corrupt/textMangle.js";
 
 const MIN_I = 0.0015;
 const MAX_I = 0.12;
@@ -29,7 +30,7 @@ export function sliderToIntensity(amount) {
 }
 
 const TEXT_RE =
-  /\.(txt|md|markdown|csv|tsv|json|log|xml|yaml|yml|js|ts|css|html?|c|cpp|h|py|rb|go|rs|sh)$/i;
+  /\.(txt|md|markdown|csv|tsv|json|log|xml|yaml|yml|js|ts|css|html?|c|cpp|h|py|rb|go|rs|sh|srt|vtt|ini|toml|conf|env|tex)$/i;
 
 function kindOf(file) {
   const t = (file.type || "").toLowerCase();
@@ -149,73 +150,34 @@ function cursedName(name, rnd = Math.random, chaos = 0) {
   return cursedBase + ext;
 }
 
-// ── text mutations (Burroughs cut-up + Homoglyph word-rot) ──
-const HOMOGLYPHS = {
-  a: "а",
-  e: "е",
-  o: "о",
-  p: "р",
-  c: "с",
-  y: "у",
-  x: "х",
-  A: "А",
-  E: "Е",
-  O: "О",
-  P: "Р",
-  C: "С",
-  Y: "У",
-  X: "Х",
-};
-
-function homoglyphRot(s, density, rnd) {
-  return s
-    .split("")
-    .map((ch) => {
-      if (HOMOGLYPHS[ch] && rnd() < density) {
-        return HOMOGLYPHS[ch];
-      }
-      return ch;
-    })
-    .join("");
-}
-
-function cutUpText(text, chaos, rnd) {
-  // Slices on lines or punctuation
-  const clauses = text.split(/([.!?;\n]+)/g);
-  const runs = [];
-  for (let i = 0; i < clauses.length; i += 2) {
-    if (clauses[i]) {
-      runs.push({ txt: clauses[i], punc: clauses[i + 1] || "" });
-    }
+// ── SVG vector-warp — SVGs are text, so bend the geometry itself ──
+// Jitter path/shape coordinates (stays valid XML, unlike byte-flipping which
+// just kills the parser). At high chaos the palette rots too.
+function warpSVG(src, chaos, rnd) {
+  const jit = (numStr) => {
+    const v = parseFloat(numStr);
+    if (!isFinite(v)) return numStr;
+    if (rnd() > 0.25 + chaos * 0.55) return numStr;
+    const mag = Math.abs(v) * chaos * 0.25 + chaos * 6;
+    const j = v + (rnd() - 0.5) * 2 * mag;
+    return String(Math.round(j * 100) / 100);
+  };
+  let out = src.replace(
+    /\b(d|points)="([^"]*)"/g,
+    (m, attr, val) =>
+      `${attr}="${val.replace(/-?\d*\.?\d+(?:e-?\d+)?/gi, jit)}"`,
+  );
+  out = out.replace(
+    /\b(cx|cy|x|y|x1|y1|x2|y2|r|rx|ry)="(-?\d*\.?\d+)"/g,
+    (m, attr, val) => `${attr}="${jit(val)}"`,
+  );
+  if (chaos > 0.5) {
+    // rotate hex colors (RGB → GBR) — palette possession
+    out = out.replace(/#([0-9a-fA-F]{6})\b/g, (m, hex) =>
+      rnd() < chaos * 0.7 ? "#" + hex.slice(2) + hex.slice(0, 2) : m,
+    );
   }
-  // High chaos = shuffle more aggressively
-  runs.sort(() => rnd() - 0.5 * chaos);
-  return runs.map((r) => r.txt + r.punc).join("");
-}
-
-function corruptText(raw, density, rnd, chaos) {
-  const roll = rnd();
-  let text = raw;
-  let note = "zalgo'd";
-
-  if (roll < 0.4) {
-    text = zalgoize(raw, density, rnd);
-  } else if (roll < 0.7) {
-    text = cutUpText(raw, chaos, rnd);
-    note = "cut-up";
-    if (chaos > 0.5) {
-      text = zalgoize(text, density * 0.5, rnd);
-      note += " + zalgo'd";
-    }
-  } else {
-    text = homoglyphRot(raw, density * 0.8, rnd);
-    note = "word-rotted";
-    if (chaos > 0.3) {
-      text = zalgoize(text, density * 0.4, rnd);
-      note += " + zalgo'd";
-    }
-  }
-  return { text, note };
+  return out;
 }
 
 // ── mutagenic cross-talk (render text to image, hex dump binary) ──
@@ -382,118 +344,6 @@ async function convertImageToAscii(file) {
   return asciiStr;
 }
 
-// ── zalgo (text) ──
-const ZALGO_UP = [
-  "̍",
-  "̎",
-  "̄",
-  "̅",
-  "̿",
-  "̑",
-  "̆",
-  "̐",
-  "͒",
-  "͗",
-  "͑",
-  "̇",
-  "̈",
-  "̊",
-  "͂",
-  "̓",
-  "̈́",
-  "͊",
-  "͋",
-  "͌",
-  "̃",
-  "̂",
-  "̌",
-  "͐",
-  "̀",
-  "́",
-  "̋",
-  "̏",
-  "̒",
-  "̔",
-  "̽",
-  "̉",
-  "ͣ",
-  "ͤ",
-  "ͥ",
-  "ͦ",
-  "ͧ",
-  "ͨ",
-  "ͩ",
-  "ͪ",
-  "ͫ",
-  "ͬ",
-  "ͭ",
-  "ͮ",
-  "ͯ",
-  "̾",
-  "͛",
-  "͆",
-  "̚",
-];
-const ZALGO_DOWN = [
-  "̖",
-  "̗",
-  "̘",
-  "̙",
-  "̜",
-  "̝",
-  "̞",
-  "̟",
-  "̠",
-  "̤",
-  "̥",
-  "̦",
-  "̩",
-  "̪",
-  "̫",
-  "̬",
-  "̭",
-  "̮",
-  "̯",
-  "̰",
-  "̱",
-  "̲",
-  "̳",
-  "̹",
-  "̺",
-  "̻",
-  "̼",
-  "ͅ",
-  "͇",
-  "͈",
-  "͉",
-  "͍",
-  "͎",
-  "͓",
-  "͔",
-  "͕",
-  "͖",
-  "͙",
-  "͚",
-  "̣",
-];
-const ZALGO_MID = ["̕", "̛", "͘", "̡", "̢", "̧", "̨", "̴", "̵", "̶", "͏", "͡", "҉"];
-
-function zalgoize(s, density, rnd) {
-  if (density <= 0) return s;
-  let out = "";
-  for (const ch of s) {
-    out += ch;
-    if (ch === " " || ch === "\n") continue;
-    const n = (rnd() * density * 14) | 0;
-    for (let i = 0; i < n; i++) {
-      const r = rnd();
-      const pool = r < 0.45 ? ZALGO_UP : r < 0.9 ? ZALGO_DOWN : ZALGO_MID;
-      out += pool[(rnd() * pool.length) | 0];
-    }
-  }
-  return out;
-}
-
 // ── corrupt one file ──
 async function corruptOne(
   file,
@@ -586,10 +436,61 @@ async function corruptOne(
     }
   }
 
+  // ── SVG: vector-warp (geometry jitter — the file stays a living SVG) ──
+  if (/\.svg$/i.test(file.name) || (file.type || "").includes("svg")) {
+    try {
+      const src = await file.text();
+      const warped = warpSVG(src, chaos, rnd);
+      if (warped !== src) {
+        return result(
+          new Blob([warped], { type: "image/svg+xml" }),
+          cursedName(file.name, rnd, chaos),
+          "image/svg+xml",
+          file.size,
+          "vector-warped" + (chaos > 0.5 ? " + palette-possessed" : ""),
+          { kind: "image" },
+        );
+      }
+    } catch {
+      /* unreadable svg → fall through */
+    }
+  }
+
+  // ── DOCX: exorcise the text out (lazy mammoth), then run the deck ──
+  if (
+    /\.docx$/i.test(file.name) ||
+    (file.type || "").includes("officedocument.wordprocessingml")
+  ) {
+    try {
+      const mammoth = await import("mammoth");
+      const arrayBuffer = await file.arrayBuffer();
+      const { value } = await mammoth.extractRawText({ arrayBuffer });
+      if (value && value.trim()) {
+        const { text, note } = mangleText(value, { rnd, chaos });
+        const newName = cursedName(file.name, rnd, chaos).replace(
+          /\.docx$/i,
+          ".txt",
+        );
+        return result(
+          new Blob([text], { type: "text/plain" }),
+          newName,
+          "text/plain",
+          file.size,
+          "exorcised + " + note,
+          { kind: "text", text },
+        );
+      }
+    } catch {
+      /* not a real docx → fall through to byte-rot */
+    }
+  }
+
   if (kind === "text") {
     const raw = await file.text();
-    const density = Math.min(1, intensity / MAX_I); // map intensity → 0..1 density
-    let { text, note } = corruptText(raw, density, rnd, chaos);
+    // Full preset deck: zalgo, Burroughs cut-up, vaporwave, homoglyph,
+    // scramble, leetspeak, stutter, static, mirror, repetition — cosmos picks
+    // one (two stacked at high chaos).
+    let { text, note } = mangleText(raw, { rnd, chaos });
 
     // OCCULT STEGANOGRAPHY: Hide invisible prophecy at higher chaos (odds scale)
     if (chaos > 0.3 && rnd() < 0.5) {
@@ -628,43 +529,81 @@ async function corruptOne(
       { kind },
     );
   }
-  // image / video / binary → format-aware byte mangler
+  // ── VIDEO: frame-glitch re-film (always PLAYABLE, ≤20s webm). The raw
+  // byte datamosh below stays as the fallback for undecodable input.
+  if (kind === "video") {
+    try {
+      const { mangleVideo } = await import("./corrupt/videoMangle.js");
+      const m = await mangleVideo(file, { rnd, chaos, input, onProgress });
+      const newName = cursedName(file.name, rnd, chaos).replace(
+        /\.[^.]+$/,
+        ".webm",
+      );
+      return result(m.blob, newName, "video/webm", file.size, m.note, {
+        kind,
+      });
+    } catch {
+      /* can't decode / no recorder → raw byte datamosh below */
+    }
+  }
+
+  // ── IMAGE: canvas preset deck first (recognizable-with-range), verified
+  // databend layered on top past deep-glitch chaos. GIFs skip this — the
+  // canvas would freeze their animation; their palette mangle lives below.
+  if (kind === "image" && !(file.type || "").includes("gif")) {
+    try {
+      const { corruptImage } = await import("./corrupt/mutations.js");
+      const m = await corruptImage(file, file.type, { rnd, chaos, input });
+      let bytes = new Uint8Array(await m.blob.arrayBuffer());
+      let note =
+        (m.databent ? "databent + " : "") + (m.mutations.join("+") || "cursed");
+      if (chaos > 0.4) {
+        const prophecy =
+          OCCULT_PROPHECIES[Math.floor(rnd() * OCCULT_PROPHECIES.length)];
+        bytes = appendStegTrailer(bytes, prophecy);
+        note += " + polyglotted";
+      }
+      const outBlob = new Blob([bytes], { type: m.blob.type });
+      const ext = m.blob.type === "image/png" ? ".png" : ".jpg";
+      const newName = cursedName(file.name, rnd, chaos).replace(
+        /\.[^.]+$/,
+        ext,
+      );
+      return result(outBlob, newName, m.blob.type, file.size, note, { kind });
+    } catch {
+      /* undecodable image → fall through to the raw byte mangler */
+    }
+  }
+
+  // gif / video / binary (and undecodable images) → format-aware byte mangler
   let buf = new Uint8Array(await file.arrayBuffer());
-  mangle(buf, file.type || "application/octet-stream", intensity);
   const type = file.type || "application/octet-stream";
+  // GIF palette glitches need chaos-level rates to be visible — the generic
+  // intensity band (≤0.12) barely touches the global color table.
+  const byteIntensity = type.includes("gif")
+    ? Math.max(intensity, 0.1 + chaos * 0.7)
+    : intensity;
+  mangle(buf, type, byteIntensity);
 
   // POLYGLOT APPEND: Append invisible prophecy at the end of the byte array!
-  if (kind !== "audio" && chaos > 0.4) {
+  if (chaos > 0.4) {
     const prophecy =
       OCCULT_PROPHECIES[Math.floor(rnd() * OCCULT_PROPHECIES.length)];
     buf = appendStegTrailer(buf, prophecy);
   }
 
-  let blob = new Blob([buf], { type });
+  const blob = new Blob([buf], { type });
   let note =
     kind === "video"
       ? "datamoshed"
       : kind === "image"
-        ? "databent"
+        ? type.includes("gif")
+          ? "palette-cursed"
+          : "databent"
         : "byte-rotted";
 
-  if (kind !== "audio" && chaos > 0.4) {
+  if (chaos > 0.4) {
     note += " + polyglotted";
-  }
-
-  // RARE BONUS MUTATIONS — images might get unannounced extra weirdness on top
-  // (invert / flip / rgb-shift / scan-tear / posterize), cosmos-seeded.
-  if (kind === "image") {
-    try {
-      const { maybeMutateImage } = await import("./corrupt/mutations.js");
-      const m = await maybeMutateImage(blob, type, { rnd, chaos, input });
-      if (m.mutations.length) {
-        blob = m.blob;
-        note += " + " + m.mutations.join("+");
-      }
-    } catch {
-      /* mutation is a bonus; never let it break the core curse */
-    }
   }
 
   return result(
@@ -703,6 +642,9 @@ export async function corrupt(
     decay: reading.sources.battery.decay,
     wh: reading.sources.witchingHour,
     intensityScale: reading.intensityScale,
+    // synth-routing denominators (mouse x/y sweep effect params against these)
+    viewW: typeof window !== "undefined" ? window.innerWidth : 0,
+    viewH: typeof window !== "undefined" ? window.innerHeight : 0,
   };
 
   const out = [];

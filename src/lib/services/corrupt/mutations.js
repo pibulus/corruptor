@@ -9,6 +9,8 @@
 // so no two corruptions feel the same. Each preset is a pure function
 // (ctx, w, h, rnd, chaos) that mutates the canvas in place.
 
+import { mangle } from "./mangle.js";
+
 function loadImage(blob) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
@@ -26,21 +28,33 @@ function loadImage(blob) {
 }
 
 // ── Pixel buffer helpers ──
-function getPixels(ctx, w, h) { return ctx.getImageData(0, 0, w, h); }
-function putPixels(ctx, d) { ctx.putImageData(d, 0, 0); }
-function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function getPixels(ctx, w, h) {
+  return ctx.getImageData(0, 0, w, h);
+}
+function putPixels(ctx, d) {
+  ctx.putImageData(d, 0, 0);
+}
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
 
 // ── THE PRESET DECK ──
 // Each is (ctx, w, h, rnd, chaos) => void. Add new effects freely.
 const EFFECTS = {
-  // Invert — classic "negative" look. At low chaos, only partial invert.
+  // Invert — negative look. Low chaos inverts a single channel (trippy colour
+  // wash, structure intact); high chaos goes full negative. NOTE: never blend
+  // toward the negative — the linear midpoint is flat gray (kills the image).
   invert(ctx, w, h, rnd, chaos) {
     const d = getPixels(ctx, w, h);
-    const t = 0.3 + chaos * 0.7; // partial→full invert
+    const channel = chaos > 0.7 ? -1 : (rnd() * 3) | 0; // -1 = all three
     for (let i = 0; i < d.data.length; i += 4) {
-      d.data[i]     = d.data[i]     + (255 - 2 * d.data[i])     * t;
-      d.data[i + 1] = d.data[i + 1] + (255 - 2 * d.data[i + 1]) * t;
-      d.data[i + 2] = d.data[i + 2] + (255 - 2 * d.data[i + 2]) * t;
+      if (channel < 0) {
+        d.data[i] = 255 - d.data[i];
+        d.data[i + 1] = 255 - d.data[i + 1];
+        d.data[i + 2] = 255 - d.data[i + 2];
+      } else {
+        d.data[i + channel] = 255 - d.data[i + channel];
+      }
     }
     putPixels(ctx, d);
   },
@@ -97,7 +111,7 @@ const EFFECTS = {
         const i = (y * w + x) * 4;
         const rx = clamp(x + rxShift + ryOff, 0, w - 1);
         const bx = clamp(x + bxShift + byOff, 0, w - 1);
-        out.data[i]     = src.data[(y * w + rx) * 4];
+        out.data[i] = src.data[(y * w + rx) * 4];
         out.data[i + 1] = src.data[i + 1];
         out.data[i + 2] = src.data[(y * w + bx) * 4 + 2];
         out.data[i + 3] = 255;
@@ -106,15 +120,18 @@ const EFFECTS = {
     putPixels(ctx, out);
   },
 
-  // Scan tear — slice random horizontal bands and shove them sideways
+  // Scan tear — slice random horizontal bands and shove them sideways,
+  // wrapping around so no blank edges appear (paint the band twice, offset by ±w)
   scanTear(ctx, w, h, rnd, chaos) {
     const bands = 4 + Math.floor(chaos * 12);
     for (let b = 0; b < bands; b++) {
       const y = Math.floor(rnd() * h);
       const bh = 2 + Math.floor(rnd() * (h / 10));
-      const shift = Math.round((rnd() - 0.5) * w * chaos * 0.8);
-      const slice = ctx.getImageData(clamp(shift, -w, w), y, w, Math.min(bh, h - y));
-      ctx.putImageData(slice, shift, y);
+      const shift = Math.round((rnd() - 0.5) * w * (0.08 + chaos * 0.7));
+      if (!shift) continue;
+      const band = ctx.getImageData(0, y, w, Math.min(bh, h - y));
+      ctx.putImageData(band, shift, y);
+      ctx.putImageData(band, shift + (shift > 0 ? -w : w), y);
     }
   },
 
@@ -129,7 +146,10 @@ const EFFECTS = {
     const brightness = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) {
       const off = i * 4;
-      brightness[i] = src.data[off] * 0.299 + src.data[off + 1] * 0.587 + src.data[off + 2] * 0.114;
+      brightness[i] =
+        src.data[off] * 0.299 +
+        src.data[off + 1] * 0.587 +
+        src.data[off + 2] * 0.114;
     }
 
     for (let band = 0; band < bands; band++) {
@@ -145,20 +165,24 @@ const EFFECTS = {
           const bright = x < w && brightness[row + x] > threshold;
           if (bright && runStart < 0) runStart = x;
           if ((!bright || x === w) && runStart >= 0) {
-            // Sort this run
+            // Sort this run (len 1 runs must still be copied or they'd
+            // become transparent holes in the fresh output buffer)
             const len = x - runStart;
-            if (len > 1) {
+            if (len > 0) {
               const vals = new Array(len);
               for (let j = 0; j < len; j++) {
                 const si = (row + runStart + j) * 4;
                 vals[j] = [
-                  src.data[si], src.data[si + 1], src.data[si + 2], src.data[si + 3]
+                  src.data[si],
+                  src.data[si + 1],
+                  src.data[si + 2],
+                  src.data[si + 3],
                 ];
               }
-              vals.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+              vals.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
               for (let j = 0; j < len; j++) {
                 const di = (row + runStart + j) * 4;
-                out.data[di]     = vals[j][0];
+                out.data[di] = vals[j][0];
                 out.data[di + 1] = vals[j][1];
                 out.data[di + 2] = vals[j][2];
                 out.data[di + 3] = vals[j][3];
@@ -169,7 +193,7 @@ const EFFECTS = {
           // Copy unsorted pixels
           if (x < w && !bright) {
             const di = (row + x) * 4;
-            out.data[di]     = src.data[di];
+            out.data[di] = src.data[di];
             out.data[di + 1] = src.data[di + 1];
             out.data[di + 2] = src.data[di + 2];
             out.data[di + 3] = src.data[di + 3];
@@ -194,7 +218,7 @@ const EFFECTS = {
         const sx = clamp(x + dx, 0, w - 1);
         const si = (y * w + sx) * 4;
         const di = (y * w + x) * 4;
-        out.data[di]     = src.data[si];
+        out.data[di] = src.data[si];
         out.data[di + 1] = src.data[si + 1];
         out.data[di + 2] = src.data[si + 2];
         out.data[di + 3] = 255;
@@ -209,7 +233,7 @@ const EFFECTS = {
     const amount = Math.round(chaos * 80);
     for (let i = 0; i < d.data.length; i += 4) {
       const n = Math.round((rnd() - 0.5) * 2 * amount);
-      d.data[i]     = clamp(d.data[i] + n, 0, 255);
+      d.data[i] = clamp(d.data[i] + n, 0, 255);
       d.data[i + 1] = clamp(d.data[i + 1] + n, 0, 255);
       d.data[i + 2] = clamp(d.data[i + 2] + n, 0, 255);
     }
@@ -223,7 +247,7 @@ const EFFECTS = {
     for (let i = 0; i < d.data.length; i += 4) {
       const v = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 3;
       if (v > threshold) {
-        d.data[i]     = 255 - d.data[i];
+        d.data[i] = 255 - d.data[i];
         d.data[i + 1] = 255 - d.data[i + 1];
         d.data[i + 2] = 255 - d.data[i + 2];
       }
@@ -261,8 +285,9 @@ const EFFECTS = {
     const d = getPixels(ctx, w, h);
     const t = 0.2 + chaos * 0.8;
     for (let i = 0; i < d.data.length; i += 4) {
-      const gray = d.data[i] * 0.299 + d.data[i + 1] * 0.587 + d.data[i + 2] * 0.114;
-      d.data[i]     = d.data[i]     + (gray - d.data[i])     * t;
+      const gray =
+        d.data[i] * 0.299 + d.data[i + 1] * 0.587 + d.data[i + 2] * 0.114;
+      d.data[i] = d.data[i] + (gray - d.data[i]) * t;
       d.data[i + 1] = d.data[i + 1] + (gray - d.data[i + 1]) * t;
       d.data[i + 2] = d.data[i + 2] + (gray - d.data[i + 2]) * t;
     }
@@ -276,11 +301,17 @@ const EFFECTS = {
     const cosA = Math.cos(angle);
     const sinA = Math.sin(angle);
     for (let i = 0; i < d.data.length; i += 4) {
-      let r = d.data[i] / 255, g = d.data[i + 1] / 255, b = d.data[i + 2] / 255;
+      let r = d.data[i] / 255,
+        g = d.data[i + 1] / 255,
+        b = d.data[i + 2] / 255;
       // Simple hue rotation via matrix
-      const rr = 0.299, rg = 0.587, rb = 0.114;
-      const u = -0.14713, v = 0.615;
-      const u2 = -0.28886, v2 = -0.51499;
+      const rr = 0.299,
+        rg = 0.587,
+        rb = 0.114;
+      const u = -0.14713,
+        v = 0.615;
+      const u2 = -0.28886,
+        v2 = -0.51499;
       const y = rr * r + rg * g + rb * b;
       const cb = u * r + u2 * g + v * b;
       const cr = v * r + v2 * g + u * b;
@@ -289,7 +320,7 @@ const EFFECTS = {
       r = y + v * cr2 + u * cb2;
       g = y + v2 * cr2 + u2 * cb2;
       b = y + u * cr2 + v * cb2;
-      d.data[i]     = clamp(Math.round(r * 255), 0, 255);
+      d.data[i] = clamp(Math.round(r * 255), 0, 255);
       d.data[i + 1] = clamp(Math.round(g * 255), 0, 255);
       d.data[i + 2] = clamp(Math.round(b * 255), 0, 255);
     }
@@ -301,7 +332,9 @@ const EFFECTS = {
     const cx = w * (0.25 + rnd() * 0.5);
     const cy = h * (0.25 + rnd() * 0.5);
     const radius = Math.min(w, h) * (0.2 + chaos * 0.6);
-    const strength = (chaos - 0.5) * 2; // -1 (pinch) to +1 (bulge), biased by chaos
+    // random pinch or bulge, always strong enough to see — the old
+    // (chaos - 0.5) * 2 formula was ~zero exactly at mid chaos
+    const strength = (rnd() < 0.5 ? -1 : 1) * (0.35 + chaos * 0.65);
     const src = getPixels(ctx, w, h);
     const out = ctx.createImageData(w, h);
 
@@ -313,7 +346,7 @@ const EFFECTS = {
         const di = (y * w + x) * 4;
 
         if (dist > radius || dist < 1) {
-          out.data[di]     = src.data[di];
+          out.data[di] = src.data[di];
           out.data[di + 1] = src.data[di + 1];
           out.data[di + 2] = src.data[di + 2];
           out.data[di + 3] = src.data[di + 3];
@@ -323,7 +356,7 @@ const EFFECTS = {
           const sx = clamp(Math.round(x + dx * factor * strength), 0, w - 1);
           const sy = clamp(Math.round(y + dy * factor * strength), 0, h - 1);
           const si = (sy * w + sx) * 4;
-          out.data[di]     = src.data[si];
+          out.data[di] = src.data[si];
           out.data[di + 1] = src.data[si + 1];
           out.data[di + 2] = src.data[si + 2];
           out.data[di + 3] = 255;
@@ -332,10 +365,11 @@ const EFFECTS = {
     }
     putPixels(ctx, out);
   },
-  pixelSort(ctx, w, h, rnd) {
+  pixelSort(ctx, w, h, rnd, chaos = 0.5) {
     const imgData = ctx.getImageData(0, 0, w, h);
     const data = imgData.data;
-    const threshold = 100 + Math.floor(rnd() * 80);
+    // threshold drops with chaos so dark images still get sorted runs
+    const threshold = 100 + Math.floor(rnd() * 80) - chaos * 70;
 
     function getBrightness(x, y) {
       const idx = (y * w + x) * 4;
@@ -879,19 +913,124 @@ const EFFECTS = {
 
 const EFFECT_NAMES = Object.keys(EFFECTS);
 
+// Shared with videoMangle.js — the per-frame video loop draws from this same
+// deck (its own cheap subset; heavy per-pixel effects are too slow at 24fps).
+export { EFFECTS };
+
+// ── TIERED DECK — which effects the cosmos may draw at a given chaos ──
+// Subtle keeps the image clearly itself (gentle wonk). Medium bends it but you
+// still know what you're looking at. Drastic re-styles the whole frame — only
+// on the table past ~55 chaos so a low slider never nukes recognizability.
+const TIERS = {
+  subtle: [
+    "grain",
+    "drain",
+    "rgbShift",
+    "pixelDrift",
+    "quantize",
+    "hueWarp",
+    "solarize",
+  ],
+  medium: [
+    "chromaticSplit",
+    "scanTear",
+    "glitchSort",
+    "pixelSort",
+    "warp",
+    "flip",
+    "jpegChunky",
+    "shimmer",
+    "posterize",
+    "feedbackLoops",
+    "liquidDisplace",
+  ],
+  drastic: ["invert", "asciiMatrix", "retroDither", "recursiveSort"],
+};
+
+function pickEffects(rnd, chaos) {
+  const pool = [...TIERS.subtle];
+  if (chaos >= 0.25) pool.push(...TIERS.medium);
+  if (chaos >= 0.55) pool.push(...TIERS.drastic);
+  const count = chaos > 0.85 ? 3 : chaos > 0.45 && rnd() < chaos ? 2 : 1;
+  const picks = [];
+  let guard = 0;
+  while (picks.length < count && guard++ < 16) {
+    const name = pool[(rnd() * pool.length) | 0];
+    if (!picks.includes(name)) picks.push(name);
+  }
+  return picks;
+}
+
 /**
- * Apply canvas-based mutations to an image blob. This is the PRIMARY image
- * corruption path — byte-mangling is only layered on top at high chaos.
+ * The PRIMARY image corruption path: decode → tiered canvas effects → encode,
+ * then (past deep-glitch chaos) true databending on the JPEG re-encode with a
+ * decode-check so the output is ALWAYS a renderable image. Byte-mangling the
+ * original file is the caller's fallback for images that won't decode at all.
  *
  * @param {Blob} blob — raw image blob
- * @param {string} type — MIME type
- * @param {object} opts
- * @param {Function} opts.rnd — seeded cosmos RNG
- * @param {number} opts.chaos — 0..1 chaos amount
- * @returns {{ blob: Blob, mutations: string[] }}
+ * @param {string} type — source MIME type
+ * @param {object} opts — { rnd, chaos (0..1), input (synth-routing context) }
+ * @returns {{ blob: Blob, mutations: string[], databent: boolean }}
+ */
+export async function corruptImage(
+  blob,
+  type,
+  { rnd, chaos = 0.4, input = {} } = {},
+) {
+  const img = await loadImage(blob); // throws → caller falls back to byte path
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth || img.width;
+  canvas.height = img.naturalHeight || img.height;
+  if (!canvas.width || !canvas.height) throw new Error("empty image");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+
+  const fired = [];
+  for (const name of pickEffects(rnd, chaos)) {
+    try {
+      EFFECTS[name](ctx, canvas.width, canvas.height, rnd, chaos, input);
+      fired.push(name);
+    } catch {
+      /* skip a mutation that throws (e.g. tainted canvas) */
+    }
+  }
+
+  // Encode. JPEG quality decays with chaos (authentic crunch); PNG inputs stay
+  // PNG below deep-glitch so transparency survives a gentle wonk.
+  const deep = chaos > 0.55;
+  const outType = type === "image/png" && !deep ? "image/png" : "image/jpeg";
+  const quality = 0.92 - chaos * 0.35;
+  let out = await new Promise((r) => canvas.toBlob(r, outType, quality));
+  if (!out) throw new Error("encode failed");
+
+  // Deep glitch: byte-mangle the JPEG re-encode (JPEGs smear beautifully where
+  // PNG/WebP just die). Halve intensity until it still decodes — never ship a
+  // broken-image icon.
+  let databent = false;
+  if (deep && outType === "image/jpeg") {
+    let bendI = 0.0015 + (chaos - 0.55) * 0.018;
+    for (let attempt = 0; attempt < 3 && !databent; attempt++) {
+      const bytes = new Uint8Array(await out.arrayBuffer());
+      mangle(bytes, "image/jpeg", bendI);
+      const bent = new Blob([bytes], { type: "image/jpeg" });
+      try {
+        await loadImage(bent);
+        out = bent;
+        databent = true;
+      } catch {
+        bendI /= 2;
+      }
+    }
+  }
+
+  return { blob: out, mutations: fired, databent };
+}
+
+/**
+ * Bonus-mutation path kept for cross-talk callers (e.g. text→image render):
+ * odds scale with chaos, silently no-ops on undecodable input.
  */
 export async function maybeMutateImage(blob, type, { rnd, chaos, input } = {}) {
-  // odds scale with chaos: ~15% at rest → 100% at max chaos (ensures visual feedback)
   const odds = 0.15 + chaos * 0.85;
   if (rnd() > odds) return { blob, mutations: [] };
 
@@ -909,7 +1048,6 @@ export async function maybeMutateImage(blob, type, { rnd, chaos, input } = {}) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0);
 
-  // High chaos stacks up to 3 mutations; medium chaos stacks up to 2
   const fired = [];
   const count = chaos > 0.85 ? 3 : chaos > 0.5 && rnd() < chaos ? 2 : 1;
   for (let n = 0; n < count; n++) {

@@ -9,9 +9,100 @@
 //          leetspeak, stutter, static-noise, mirror-reverse.
 
 // ── Zalgo ──────────────────────────────────────────────────────────
-const ZALGO_UP = ["̍","̎","̄","̅","̿","̑","̆","̐","͒","͗","͑","̇","̈","̊","͂","̓","̈́","͊","͋","͌","̃","̂","̌","͐","̀","́","̋","̏","̒","̔","̽","̉","ͣ","ͤ","ͥ","ͦ","ͧ","ͨ","ͩ","ͪ","ͫ","ͬ","ͭ","ͮ","ͯ","̾","͛","͆","̚"];
-const ZALGO_DOWN = ["̖","̗","̘","̙","̜","̝","̞","̟","̠","̤","̥","̦","̩","̪","̫","̬","̭","̮","̯","̰","̱","̲","̳","̹","̺","̻","̼","ͅ","͇","͈","͉","͍","͎","͓","͔","͕","͖","͙","͚","̣"];
-const ZALGO_MID = ["̕","̛","͘","̡","̢","̧","̨","̴","̵","̶","͏","͡","҉"];
+const ZALGO_UP = [
+  "̍",
+  "̎",
+  "̄",
+  "̅",
+  "̿",
+  "̑",
+  "̆",
+  "̐",
+  "͒",
+  "͗",
+  "͑",
+  "̇",
+  "̈",
+  "̊",
+  "͂",
+  "̓",
+  "̈́",
+  "͊",
+  "͋",
+  "͌",
+  "̃",
+  "̂",
+  "̌",
+  "͐",
+  "̀",
+  "́",
+  "̋",
+  "̏",
+  "̒",
+  "̔",
+  "̽",
+  "̉",
+  "ͣ",
+  "ͤ",
+  "ͥ",
+  "ͦ",
+  "ͧ",
+  "ͨ",
+  "ͩ",
+  "ͪ",
+  "ͫ",
+  "ͬ",
+  "ͭ",
+  "ͮ",
+  "ͯ",
+  "̾",
+  "͛",
+  "͆",
+  "̚",
+];
+const ZALGO_DOWN = [
+  "̖",
+  "̗",
+  "̘",
+  "̙",
+  "̜",
+  "̝",
+  "̞",
+  "̟",
+  "̠",
+  "̤",
+  "̥",
+  "̦",
+  "̩",
+  "̪",
+  "̫",
+  "̬",
+  "̭",
+  "̮",
+  "̯",
+  "̰",
+  "̱",
+  "̲",
+  "̳",
+  "̹",
+  "̺",
+  "̻",
+  "̼",
+  "ͅ",
+  "͇",
+  "͈",
+  "͉",
+  "͍",
+  "͎",
+  "͓",
+  "͔",
+  "͕",
+  "͖",
+  "͙",
+  "͚",
+  "̣",
+];
+const ZALGO_MID = ["̕", "̛", "͘", "̡", "̢", "̧", "̨", "̴", "̵", "̶", "͏", "͡", "҉"];
 
 function zalgo(s, density, rnd) {
   if (density <= 0) return s;
@@ -38,13 +129,22 @@ function burroughs(s, chaos, rnd) {
   const result = [];
 
   for (const line of lines) {
-    if (!line.trim()) { result.push(""); continue; }
+    if (!line.trim()) {
+      result.push("");
+      continue;
+    }
 
     // Split into word chunks of random size
     const words = line.split(/\s+/);
-    if (words.length < 2) { result.push(line); continue; }
+    if (words.length < 2) {
+      result.push(line);
+      continue;
+    }
 
-    const chunkSize = Math.max(1, Math.floor((1 - chaos * 0.8) * words.length * 0.3));
+    const chunkSize = Math.max(
+      1,
+      Math.floor((1 - chaos * 0.8) * words.length * 0.3),
+    );
     const chunks = [];
     for (let i = 0; i < words.length; i += chunkSize) {
       chunks.push(words.slice(i, Math.min(i + chunkSize, words.length)));
@@ -60,7 +160,9 @@ function burroughs(s, chaos, rnd) {
     if (chaos > 0.5 && rnd() < chaos) {
       const allWords = s.split(/\s+/);
       const fragmentLen = 1 + Math.floor(rnd() * 4);
-      const start = Math.floor(rnd() * Math.max(0, allWords.length - fragmentLen));
+      const start = Math.floor(
+        rnd() * Math.max(0, allWords.length - fragmentLen),
+      );
       const fragment = allWords.slice(start, start + fragmentLen);
       const insertPos = Math.floor(rnd() * (chunks.length + 1));
       chunks.splice(insertPos, 0, fragment);
@@ -74,7 +176,7 @@ function burroughs(s, chaos, rnd) {
       if (!chunks.length) chunks.push(["[...]"]);
     }
 
-    result.push(chunks.map(c => c.join(" ")).join(" "));
+    result.push(chunks.map((c) => c.join(" ")).join(" "));
   }
 
   // High chaos: swap entire lines
@@ -94,7 +196,8 @@ function burroughs(s, chaos, rnd) {
 function vaporwave(s, chaos, rnd) {
   const fullwidthMap = {};
   const base = 0xff01;
-  for (let c = 33; c <= 126; c++) fullwidthMap[String.fromCharCode(c)] = String.fromCodePoint(base + c - 33);
+  for (let c = 33; c <= 126; c++)
+    fullwidthMap[String.fromCharCode(c)] = String.fromCodePoint(base + c - 33);
   // Space → ideographic space
   fullwidthMap[" "] = "\u3000";
 
@@ -110,7 +213,13 @@ function vaporwave(s, chaos, rnd) {
 
   // Sometimes add aesthetic brackets
   if (chaos > 0.4 && rnd() < chaos * 0.6) {
-    const surrounds = [["【", "】"], ["〖", "〗"], ["〔", "〕"], ["「", "」"], ["≪", "≫"]];
+    const surrounds = [
+      ["【", "】"],
+      ["〖", "〗"],
+      ["〔", "〕"],
+      ["「", "」"],
+      ["≪", "≫"],
+    ];
     const [left, right] = surrounds[Math.floor(rnd() * surrounds.length)];
     out = left + " " + out + " " + right;
   }
@@ -172,16 +281,16 @@ const HOMOGLYPHS = {
   X: ["\u0425", "\u03A7", "\u00D7"],
   Y: ["\u04AE", "\u03A5", "\u03D2"],
   Z: ["\u2124", "2"],
-  "0": ["O", "\u039F"],
-  "1": ["I", "\u0406"],
-  "2": ["Z", "\u2124"],
-  "3": ["E", "\u0415"],
-  "4": ["A", "\u0410"],
-  "5": ["S", "\u0405"],
-  "6": ["b", "G"],
-  "7": ["T", "\u03A4"],
-  "8": ["B", "\u0412"],
-  "9": ["g", "\u0261"],
+  0: ["O", "\u039F"],
+  1: ["I", "\u0406"],
+  2: ["Z", "\u2124"],
+  3: ["E", "\u0415"],
+  4: ["A", "\u0410"],
+  5: ["S", "\u0405"],
+  6: ["b", "G"],
+  7: ["T", "\u03A4"],
+  8: ["B", "\u0412"],
+  9: ["g", "\u0261"],
 };
 
 function homoglyph(s, chaos, rnd) {
@@ -272,7 +381,10 @@ function stutter(s, chaos, rnd) {
   const lines = s.split("\n");
   const result = [];
   for (const line of lines) {
-    if (!line.trim()) { result.push(""); continue; }
+    if (!line.trim()) {
+      result.push("");
+      continue;
+    }
     let out = "";
     const words = line.split(/\s+/);
     for (const word of words) {
@@ -280,7 +392,7 @@ function stutter(s, chaos, rnd) {
         // stutter a word by repeating its first syllable-ish
         const cut = Math.max(1, Math.floor(word.length * (0.3 + rnd() * 0.3)));
         const repeats = 1 + Math.floor(rnd() * 2);
-        out += word.slice(0, cut) + "-" + word.slice(0, cut) + "-" + word + " ";
+        out += (word.slice(0, cut) + "-").repeat(repeats) + word + " ";
       } else if (rnd() < chaos * 0.08) {
         // character-level stutter
         let stuttered = "";
@@ -299,7 +411,8 @@ function stutter(s, chaos, rnd) {
 }
 
 // ── Static noise — insert random garbage characters ─────────────────
-const STATIC_CHARS = "!@#$%^&*()_+-=[]{}|;':\",./<>?`~\\\u2591\u2592\u2593\u2588\u00AC\u00B1\u00D7\u00F7\u2020\u2021";
+const STATIC_CHARS =
+  "!@#$%^&*()_+-=[]{}|;':\",./<>?`~\\\u2591\u2592\u2593\u2588\u00AC\u00B1\u00D7\u00F7\u2020\u2021";
 function staticNoise(s, chaos, rnd) {
   if (chaos < 0.2) return s;
   let out = "";
@@ -314,8 +427,10 @@ function staticNoise(s, chaos, rnd) {
   // Sometimes insert whole lines of static at random points
   if (chaos > 0.5 && rnd() < chaos * 0.5) {
     const lines = out.split("\n");
-    const staticLine = Array.from({ length: 4 + Math.floor(rnd() * 20) },
-      () => STATIC_CHARS[Math.floor(rnd() * STATIC_CHARS.length)]).join("");
+    const staticLine = Array.from(
+      { length: 4 + Math.floor(rnd() * 20) },
+      () => STATIC_CHARS[Math.floor(rnd() * STATIC_CHARS.length)],
+    ).join("");
     const pos = Math.floor(rnd() * (lines.length + 1));
     lines.splice(pos, 0, staticLine);
     out = lines.join("\n");
@@ -334,7 +449,12 @@ function mirror(s, chaos, rnd) {
       result.push([...line].reverse().join(""));
     } else if (rnd() < chaos * 0.3) {
       // Reverse words within line
-      result.push(line.split(/\s+/).map(w => [...w].reverse().join("")).join(" "));
+      result.push(
+        line
+          .split(/\s+/)
+          .map((w) => [...w].reverse().join(""))
+          .join(" "),
+      );
     } else if (rnd() < chaos * 0.2 && line.length > 5) {
       // Split at random point, reverse order of halves
       const cut = Math.floor(line.length * (0.3 + rnd() * 0.4));
@@ -357,7 +477,10 @@ function repetition(s, chaos, rnd) {
   const lines = s.split("\n");
   const result = [];
   for (const line of lines) {
-    if (!line.trim()) { result.push(""); continue; }
+    if (!line.trim()) {
+      result.push("");
+      continue;
+    }
     const repeats = rnd() < chaos ? 1 + Math.floor(rnd() * 3) : 1;
     for (let r = 0; r < repeats; r++) {
       if (r > 0 && rnd() < chaos * 0.5) {
@@ -426,14 +549,24 @@ const PRESETS = [
 export function mangleText(raw, { rnd, chaos } = {}) {
   if (!raw.trim()) return { text: raw, note: "untouched" };
 
-  const preset = PRESETS[Math.floor(rnd() * PRESETS.length)](rnd, chaos);
+  // Draw presets until one actually changes the text — at low chaos some
+  // presets can no-op, and a curse that does nothing isn't a curse.
+  let idx = Math.floor(rnd() * PRESETS.length);
+  let preset = PRESETS[idx](rnd, chaos);
   let text = preset.fn(raw);
+  for (let guard = 0; text === raw && guard < 6; guard++) {
+    idx = Math.floor(rnd() * PRESETS.length);
+    preset = PRESETS[idx](rnd, chaos);
+    text = preset.fn(raw);
+  }
   let note = preset.name;
 
-  // High chaos: stack a second preset (different from the first)
+  // High chaos: stack a second preset (a genuinely different one — compare
+  // deck indices, not invoked {name, fn} objects)
   if (chaos > 0.6 && rnd() < chaos) {
-    const available = PRESETS.filter((_, i) => PRESETS[i] !== preset);
-    const second = available[Math.floor(rnd() * available.length)](rnd, chaos);
+    let secondIdx = Math.floor(rnd() * (PRESETS.length - 1));
+    if (secondIdx >= idx) secondIdx++;
+    const second = PRESETS[secondIdx](rnd, chaos);
     text = second.fn(text);
     note = `${preset.name}+${second.name}`;
   }
