@@ -55,7 +55,7 @@
     dragOver = true;
   }
 
-  function handleDragLeave(e) {
+  function handleDragLeave() {
     dragCounter--;
     if (dragCounter <= 0) {
       dragOver = false;
@@ -364,8 +364,10 @@
 
 <PageLayout>
   <div
-    class="flex w-full flex-col items-center gap-8 app-chaos-container"
+    class="flex w-full flex-col items-center gap-4 md:gap-5 app-chaos-container"
     style="--chaos: {amount / 99}"
+    role="region"
+    aria-label="Drop zone — drag a file anywhere to corrupt it"
     on:dragenter={handleDragEnter}
     on:dragleave={handleDragLeave}
     on:dragover|preventDefault
@@ -620,10 +622,11 @@
   }
 
   .mascot-slot {
-    /* big hero mascot, matching talktype/ziplist (~256px desktop) */
+    /* hero mascot, family scale (talktype ghost: 176→256; we sit one notch
+       tighter so title + tagline + slider all fit above the fold at 900px) */
     position: relative;
-    width: clamp(176px, 42vw, 256px);
-    height: clamp(176px, 42vw, 256px);
+    width: clamp(160px, 24vmin, 224px);
+    height: clamp(160px, 24vmin, 224px);
     transform-origin: center bottom;
     will-change: transform;
     /* breathe more — the portable engine reads these float vars. A bigger,

@@ -54,7 +54,7 @@
 </div>
 
 <p
-  class="slide-in-subtitle mx-auto mb-6 mt-3 max-w-prose cursor-default select-none text-center text-base font-medium leading-relaxed tracking-normal text-gray-600 sm:mt-4 sm:text-lg"
+  class="slide-in-subtitle mx-auto mb-0 mt-3 max-w-prose cursor-default select-none text-center text-base font-medium leading-relaxed tracking-normal text-gray-600 sm:mt-4 sm:text-lg"
 >
   {subtitle}
 </p>
@@ -336,10 +336,8 @@
   }
 
   @media (max-width: 640px) {
-    h1.staggered-text {
-      font-size: 3rem;
-      line-height: 1.1;
-    }
+    /* NOTE: no h1 font-size override here — the family fluid clamp
+       (3rem, 9vmin + 1.1rem, 8rem) owns the title at every width */
     .suffix-wrapper {
       transform: scale(0.98);
     }
