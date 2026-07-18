@@ -25,10 +25,11 @@
       return;
     }
     closing = true;
+    // Matches the 180ms close animation in this file's <style>.
     setTimeout(() => {
       closing = false;
       dispatch("close");
-    }, 200);
+    }, 180);
   }
 
   function onKeydown(e) {
@@ -97,7 +98,7 @@
     animation: fade 0.18s ease-out;
   }
   .overlay.closing {
-    animation: fadeOut 0.2s ease-in forwards;
+    animation: fadeOut 0.18s ease-out forwards;
   }
   .box {
     width: 100%;
@@ -112,10 +113,10 @@
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
     padding: clamp(1.25rem, 2.6vw, 1.6rem) clamp(1.1rem, 2.4vw, 1.5rem)
       clamp(1.1rem, 2.4vw, 1.35rem);
-    animation: fadeUp 0.32s cubic-bezier(0.19, 1, 0.22, 1);
+    animation: fadeUp 0.28s cubic-bezier(0.16, 0.84, 0.24, 1.06);
   }
   .box.closing {
-    animation: popOut 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: popOut 0.18s cubic-bezier(0.4, 0, 0.24, 1) forwards;
   }
   .x {
     position: absolute;
@@ -130,7 +131,10 @@
     color: #9a93b5;
     border-radius: 999px;
     background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.06);
-    transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    transition:
+      color 0.15s ease,
+      background 0.15s ease,
+      transform 0.15s ease;
   }
   .x:hover {
     color: var(--ds-ink, #e8e8f0);
@@ -142,7 +146,8 @@
   }
   .x:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--ds-bg-2, #0e0e12),
+    box-shadow:
+      0 0 0 2px var(--ds-bg-2, #0e0e12),
       0 0 0 4px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.7);
   }
   .head {
@@ -166,50 +171,41 @@
     line-height: 1.55;
   }
 
-  /* Mobile bottom-sheet below 640px: full-width docked, rounded-top */
-  @media (max-width: 639px) {
-    .overlay {
-      align-items: flex-end;
-      padding: 0;
-    }
-    .box {
-      max-width: 100%;
-      max-height: 90vh;
-      border-radius: 24px 24px 0 0;
-      border-bottom: none;
-      padding-bottom: calc(
-        clamp(1.1rem, 2.4vw, 1.35rem) + env(safe-area-inset-bottom, 0px)
-      );
-      animation: sheetUp 0.34s cubic-bezier(0.19, 1, 0.22, 1);
-    }
-    .box.closing {
-      animation: sheetDown 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    }
-  }
-
   @keyframes fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
   @keyframes fadeOut {
-    from { opacity: 1; }
-    to { opacity: 0; }
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
   }
   @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
   @keyframes popOut {
-    from { opacity: 1; transform: scale(1); }
-    to { opacity: 0; transform: scale(0.96); }
-  }
-  @keyframes sheetUp {
-    from { opacity: 0; transform: translateY(100%); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes sheetDown {
-    from { opacity: 1; transform: translateY(0); }
-    to { opacity: 0; transform: translateY(100%); }
+    from {
+      opacity: 1;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
