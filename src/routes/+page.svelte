@@ -1,4 +1,5 @@
 <script>
+  import { notePwaMoment } from "$lib/components/PwaInstallCard.svelte";
   import { Mascot } from "$lib/components/mascot";
   import PageLayout from "$lib/components/layout/PageLayout.svelte";
   // import FloatingHexagons from "$lib/components/FloatingHexagons.svelte";
@@ -308,6 +309,7 @@
         celebrate();
       }
       soundDone(chaos);
+      notePwaMoment(); // a finished corruption earns the install suggestion
       popMascot(chaos, bigCurse);
     } catch (e) {
       error = e.message;

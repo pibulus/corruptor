@@ -10,6 +10,7 @@
   } from "$lib/components/mascot";
   import { mascotPalettes } from "$lib/mascotThemes.js";
   import { theme, applyTheme } from "$lib";
+  import PwaInstallCard from "$lib/components/PwaInstallCard.svelte";
   import { DEFAULT_THEME } from "$lib/constants.js";
 
   // Register Corruptor's mascot palettes (keyed to the app theme names).
@@ -32,3 +33,10 @@
 </svg>
 
 <slot />
+
+<PwaInstallCard
+  appName="Corruptor"
+  tagline="Drag it in, drag it out wrong."
+  iconSrc="/icon-192.png"
+  storagePrefix="corruptor"
+/>
