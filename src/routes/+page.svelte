@@ -95,21 +95,23 @@
   let heroUrl = "";
   $: {
     if (heroUrl) URL.revokeObjectURL(heroUrl);
-    heroUrl = hero && hero.blob && !hero.error ? URL.createObjectURL(hero.blob) : "";
+    heroUrl =
+      hero && hero.blob && !hero.error ? URL.createObjectURL(hero.blob) : "";
   }
 
   // "Hear it" — sonify the dropped image into a WAV whose spectrogram IS the
   // image (the Aphex-Twin trick). Lazy-loaded so it doesn't bloat first paint.
   let heardUrl = ""; // object URL of the generated WAV
   let hearing = false;
-  $: if (hero) { if (heardUrl) URL.revokeObjectURL(heardUrl); heardUrl = ""; } // revoke + reset when hero changes
+  $: if (hero) {
+    if (heardUrl) URL.revokeObjectURL(heardUrl);
+    heardUrl = "";
+  } // revoke + reset when hero changes
   async function hearIt() {
     if (!lastFiles?.[0] || hearing) return;
     hearing = true;
     try {
-      const { sonifyImage } = await import(
-        "$lib/services/corrupt/sonify.js"
-      );
+      const { sonifyImage } = await import("$lib/services/corrupt/sonify.js");
       const { blob } = await sonifyImage(lastFiles[0], { seconds: 4 });
       if (heardUrl) URL.revokeObjectURL(heardUrl);
       heardUrl = URL.createObjectURL(blob);
@@ -385,14 +387,17 @@
         <span class="egg-bubble" aria-hidden="true">{eggQuip}</span>
       {/if}
 
-
-
       <!-- Chromatic-aberration echoes: two tinted copies of the mascot art,
            sliding/slicing continuously behind the live guy (hexbloop technique).
            This is the ALWAYS-MOVING RGB split; the drop-shadow fringe layers on
            top of it. mix-blend screen makes the cyan+magenta add to white. -->
       <img class="ab-echo ab-cyan" src={ghostCyan} alt="" aria-hidden="true" />
-      <img class="ab-echo ab-magenta" src={ghostMagenta} alt="" aria-hidden="true" />
+      <img
+        class="ab-echo ab-magenta"
+        src={ghostMagenta}
+        alt=""
+        aria-hidden="true"
+      />
 
       <Mascot
         bind:this={mascot}
@@ -417,7 +422,6 @@
       class:drag-over={dragOver}
       class:drop-busy={phase === "busy"}
       class:drop-done={phase === "done"}
-      
     >
       <label
         for="file-input"
@@ -467,7 +471,7 @@
           min="0"
           max="99"
           bind:value={amount}
-          on:change={() => lastFiles && (roll = 0, runCorrupt())}
+          on:change={() => lastFiles && ((roll = 0), runCorrupt())}
           aria-label="Chaos amount"
         />
         <div class="chaos-row">
@@ -476,8 +480,8 @@
           <button
             class="reroll"
             on:click={reroll}
-            disabled={!lastFiles || phase === "busy"}
-          >🎲 re-curse</button>
+            disabled={!lastFiles || phase === "busy"}>🎲 re-curse</button
+          >
         </div>
         {#if omenText}
           <p class="omen">{omenText}</p>
@@ -496,7 +500,9 @@
       <div class="cursed w-full" bind:this={cursedEl}>
         <div class="cursed-stage">
           {#if hero.error}
-            <p class="cursed-fail">☠ this one wouldn't break. some files are stubborn.</p>
+            <p class="cursed-fail">
+              ☠ this one wouldn't break. some files are stubborn.
+            </p>
           {:else if hero.kind === "image"}
             <img
               class="cursed-media"
@@ -505,7 +511,15 @@
               on:error={(e) => (e.target.style.display = "none")}
             />
           {:else if hero.kind === "video"}
-            <video class="cursed-media" src={heroUrl} controls autoplay muted loop playsinline></video>
+            <video
+              class="cursed-media"
+              src={heroUrl}
+              controls
+              autoplay
+              muted
+              loop
+              playsinline
+            ></video>
           {:else if hero.kind === "audio"}
             <div class="cursed-audio">
               {#key heroUrl}
@@ -515,7 +529,10 @@
           {:else if hero.kind === "text"}
             <pre class="cursed-text">{hero.text}</pre>
           {:else}
-            <p class="cursed-fail">📦 cursed binary — too raw to preview. keep it and open it somewhere brave.</p>
+            <p class="cursed-fail">
+              📦 cursed binary — too raw to preview. keep it and open it
+              somewhere brave.
+            </p>
           {/if}
         </div>
 
@@ -526,7 +543,9 @@
               {#if hero.error}
                 <span>wouldn't break</span>
               {:else}
-                <span class="text-accent font-bold">{hero.note || hero.kind}</span>
+                <span class="text-accent font-bold"
+                  >{hero.note || hero.kind}</span
+                >
                 <span> · {formatBytes(hero.outputSize)}</span>
               {/if}
             </p>
@@ -537,22 +556,28 @@
               on:click={hearIt}
               disabled={hearing}
               title="hear this image as sound — its spectrogram is the picture"
-            >{hearing ? "🔊 …" : "🔊 hear it"}</button>
+              >{hearing ? "🔊 …" : "🔊 hear it"}</button
+            >
           {/if}
           <button
             class="reroll-sm"
             on:click={reroll}
             disabled={phase === "busy"}
-            title="same file, fresh curse"
-          >🎲 re-curse</button>
-          <button class="dl" on:click={() => downloadBlob(hero.blob, hero.name)}>
+            title="same file, fresh curse">🎲 re-curse</button
+          >
+          <button
+            class="dl"
+            on:click={() => downloadBlob(hero.blob, hero.name)}
+          >
             💾 keep it
           </button>
         </div>
 
         {#if heardUrl}
           <div class="heard">
-            <span class="heard-label">🔮 this image, as sound — spectrogram it to see the picture</span>
+            <span class="heard-label"
+              >🔮 this image, as sound — spectrogram it to see the picture</span
+            >
             <audio src={heardUrl} controls autoplay></audio>
           </div>
         {/if}
@@ -566,8 +591,8 @@
               <button
                 class="prev-chip"
                 on:click={() => downloadBlob(r.blob, r.name)}
-                title="{r.name} — download"
-              >{r.note || r.kind}</button>
+                title="{r.name} — download">{r.note || r.kind}</button
+              >
             </li>
           {/each}
         </ul>
@@ -581,8 +606,8 @@
           <span>Recent ({$history.length})</span>
           <button
             class="clear"
-            on:click|preventDefault|stopPropagation={clearHistory}
-          >clear</button>
+            on:click|preventDefault|stopPropagation={clearHistory}>clear</button
+          >
         </summary>
         <ul>
           {#each $history as h}
@@ -596,7 +621,6 @@
         </ul>
       </details>
     {/if}
-
   </div>
 
   <svelte:fragment slot="footer-buttons">
@@ -621,12 +645,24 @@
     scroll-margin-bottom: 7rem;
   }
 
+  /* Squat desktop viewports: pull the mascot and stack gaps in so the drop
+     zone + chaos slider stay above the fold. */
+  @media (min-width: 768px) and (max-height: 780px) {
+    .mascot-slot {
+      width: clamp(120px, 18vmin, 150px) !important;
+      height: clamp(120px, 18vmin, 150px) !important;
+    }
+    :global(.app-chaos-container) {
+      gap: 0.65rem !important;
+    }
+  }
+
   .mascot-slot {
     /* hero mascot, family scale (talktype ghost: 176→256; we sit one notch
        tighter so title + tagline + slider all fit above the fold at 900px) */
     position: relative;
-    width: clamp(160px, 24vmin, 224px);
-    height: clamp(160px, 24vmin, 224px);
+    width: clamp(150px, 22vmin, 208px);
+    height: clamp(150px, 22vmin, 208px);
     transform-origin: center bottom;
     will-change: transform;
     /* breathe more — the portable engine reads these float vars. A bigger,
@@ -637,7 +673,6 @@
     --mascot-float-scale: 1.012;
     --mascot-float-speed: 4.6s;
   }
-
 
   /* smooth the aberration as chaos changes (the glitch filters live below) */
   .mascot-slot :global(.mascot-svg) {
@@ -659,8 +694,9 @@
   }
   .mascot-slot.drag-hover :global(.mascot-svg) {
     /* wider chromatic aberration drop-shadows + hungry glow */
-    filter:
-      drop-shadow(calc(-5px - var(--chaos, 0) * 8px) 0 0 rgba(0, 255, 255, 0.85))
+    filter: drop-shadow(
+        calc(-5px - var(--chaos, 0) * 8px) 0 0 rgba(0, 255, 255, 0.85)
+      )
       drop-shadow(calc(5px + var(--chaos, 0) * 8px) 0 0 rgba(255, 0, 255, 0.85))
       drop-shadow(0 0 28px rgba(0, 255, 255, 0.5))
       drop-shadow(0 0 12px rgba(255, 0, 255, 0.35));
@@ -683,8 +719,15 @@
     animation: void-pulse 1.2s ease-in-out infinite;
   }
   @keyframes void-pulse {
-    0%, 100% { transform: scale(1); opacity: 0.6; }
-    50% { transform: scale(1.04); opacity: 1; }
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.6;
+    }
+    50% {
+      transform: scale(1.04);
+      opacity: 1;
+    }
   }
 
   /* ── MOVING CHROMATIC ABERRATION (hexbloop technique) ──
@@ -715,7 +758,8 @@
   }
   /* offsets widen with chaos via the translate multiplier (the * Npx terms) */
   @keyframes ab-1 {
-    0%, 100% {
+    0%,
+    100% {
       transform: translateX(calc(-3px - var(--chaos, 0) * 7px)) translateY(0);
       clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
     }
@@ -733,7 +777,8 @@
     }
   }
   @keyframes ab-2 {
-    0%, 100% {
+    0%,
+    100% {
       transform: translateX(calc(3px + var(--chaos, 0) * 7px)) translateY(0);
       clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
     }
@@ -751,10 +796,23 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ab-echo { animation: none; opacity: 0.18; }
-    .mascot-slot.drag-hover { transform: none; transition: none; }
-    .mascot-slot.drag-hover :global(.mascot-svg) { animation: none; filter: drop-shadow(-3px 0 0 rgba(0,255,255,0.35)) drop-shadow(3px 0 0 rgba(255,0,255,0.35)); }
-    .mascot-slot.drag-hover::after { animation: none; opacity: 0.5; }
+    .ab-echo {
+      animation: none;
+      opacity: 0.18;
+    }
+    .mascot-slot.drag-hover {
+      transform: none;
+      transition: none;
+    }
+    .mascot-slot.drag-hover :global(.mascot-svg) {
+      animation: none;
+      filter: drop-shadow(-3px 0 0 rgba(0, 255, 255, 0.35))
+        drop-shadow(3px 0 0 rgba(255, 0, 255, 0.35));
+    }
+    .mascot-slot.drag-hover::after {
+      animation: none;
+      opacity: 0.5;
+    }
   }
 
   /* ── GLITCH TREATMENT (the cursed mascot) ──
@@ -769,8 +827,9 @@
   .mascot-slot.glitchy :global(.mascot-svg) {
     /* cyan/magenta RGB-split shadows that widen with chaos. The 0.001 keeps a
        hair of fringe even at chaos 0 so he always looks slightly wrong. */
-    filter:
-      drop-shadow(calc(-2px - var(--chaos, 0) * 6px) 0 0 rgba(0, 255, 255, 0.55))
+    filter: drop-shadow(
+        calc(-2px - var(--chaos, 0) * 6px) 0 0 rgba(0, 255, 255, 0.55)
+      )
       drop-shadow(calc(2px + var(--chaos, 0) * 6px) 0 0 rgba(255, 0, 255, 0.55));
     animation: corrupt-twitch calc(7s - var(--chaos, 0) * 5s) steps(1) infinite;
     will-change: filter, transform;
@@ -778,8 +837,9 @@
   /* hover/working keeps the glow pulse but layered over the aberration */
   .mascot-slot.glitchy:hover :global(.mascot-svg),
   .mascot-slot.glitchy.squeezing :global(.mascot-svg) {
-    filter:
-      drop-shadow(calc(-3px - var(--chaos, 0) * 7px) 0 0 rgba(0, 255, 255, 0.7))
+    filter: drop-shadow(
+        calc(-3px - var(--chaos, 0) * 7px) 0 0 rgba(0, 255, 255, 0.7)
+      )
       drop-shadow(calc(3px + var(--chaos, 0) * 7px) 0 0 rgba(255, 0, 255, 0.7))
       drop-shadow(0 0 22px rgba(0, 255, 255, 0.35));
   }
@@ -787,32 +847,33 @@
   /* the twitch: mostly still, then a brief hue/contrast/slice spasm. More chaos
      → faster loop (above) → he spasms more often. */
   @keyframes corrupt-twitch {
-    0%, 88%, 100% {
+    0%,
+    88%,
+    100% {
       transform: translateX(0) skewX(0);
-      filter:
-        drop-shadow(calc(-2px - var(--chaos, 0) * 6px) 0 0 rgba(0, 255, 255, 0.55))
-        drop-shadow(calc(2px + var(--chaos, 0) * 6px) 0 0 rgba(255, 0, 255, 0.55));
+      filter: drop-shadow(
+          calc(-2px - var(--chaos, 0) * 6px) 0 0 rgba(0, 255, 255, 0.55)
+        )
+        drop-shadow(
+          calc(2px + var(--chaos, 0) * 6px) 0 0 rgba(255, 0, 255, 0.55)
+        );
     }
     90% {
       transform: translateX(calc(var(--chaos, 0) * -4px)) skewX(-1deg);
-      filter:
-        drop-shadow(-6px 0 0 rgba(0, 255, 255, 0.8))
-        drop-shadow(6px 0 0 rgba(255, 0, 255, 0.8))
-        hue-rotate(40deg) saturate(1.4);
+      filter: drop-shadow(-6px 0 0 rgba(0, 255, 255, 0.8))
+        drop-shadow(6px 0 0 rgba(255, 0, 255, 0.8)) hue-rotate(40deg)
+        saturate(1.4);
     }
     92% {
       transform: translateX(calc(var(--chaos, 0) * 5px)) skewX(1.5deg);
-      filter:
-        drop-shadow(-8px 0 0 rgba(0, 255, 255, 0.9))
-        drop-shadow(8px 0 0 rgba(255, 0, 255, 0.9))
-        contrast(1.3) brightness(1.15);
+      filter: drop-shadow(-8px 0 0 rgba(0, 255, 255, 0.9))
+        drop-shadow(8px 0 0 rgba(255, 0, 255, 0.9)) contrast(1.3)
+        brightness(1.15);
     }
     94% {
       transform: translateX(calc(var(--chaos, 0) * -2px));
-      filter:
-        drop-shadow(-4px 0 0 rgba(0, 255, 255, 0.7))
-        drop-shadow(4px 0 0 rgba(255, 0, 255, 0.7))
-        hue-rotate(-30deg);
+      filter: drop-shadow(-4px 0 0 rgba(0, 255, 255, 0.7))
+        drop-shadow(4px 0 0 rgba(255, 0, 255, 0.7)) hue-rotate(-30deg);
     }
   }
 
@@ -833,7 +894,9 @@
     border-radius: 999px;
     background: var(--ds-bg-3, #14141c);
     border: 2px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.4);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 8px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.2);
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.5),
+      0 0 8px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.2);
     font-size: 0.85rem;
     font-weight: 800;
     color: var(--ds-ink, #e8e8f0);
@@ -894,7 +957,10 @@
       transform: scale(0.92, 1.06);
     }
     45% {
-      transform: scale(var(--pop-scale, 1.12), calc(2 - var(--pop-scale, 1.12)));
+      transform: scale(
+        var(--pop-scale, 1.12),
+        calc(2 - var(--pop-scale, 1.12))
+      );
     }
     100% {
       transform: scale(1, 1);
@@ -927,7 +993,13 @@
     border-radius: 20px;
     border: 2px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.25);
     background:
-      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.015) 2px, rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.015) 4px),
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.015) 2px,
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.015) 4px
+      ),
       rgba(8, 12, 8, 0.55);
     backdrop-filter: blur(2px);
     transition:
@@ -1045,7 +1117,9 @@
     text-transform: uppercase;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     color: var(--ds-accent-color, #ff00ff);
-    text-shadow: -1px 0 rgba(0, 255, 255, 0.4), 1px 0 rgba(255, 0, 255, 0.4);
+    text-shadow:
+      -1px 0 rgba(0, 255, 255, 0.4),
+      1px 0 rgba(255, 0, 255, 0.4);
   }
 
   .chaos-controls {
@@ -1150,7 +1224,13 @@
     border-radius: 14px;
     overflow: hidden;
     background:
-      repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255, 255, 255, 0.025) 3px, rgba(255, 255, 255, 0.025) 6px),
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(255, 255, 255, 0.025) 3px,
+        rgba(255, 255, 255, 0.025) 6px
+      ),
       #060608;
   }
   .cursed-media {
@@ -1211,10 +1291,17 @@
     padding: 0 0.85rem;
     font-size: 0.8rem;
     font-weight: 800;
-    transition: transform 0.12s ease, filter 0.15s ease;
+    transition:
+      transform 0.12s ease,
+      filter 0.15s ease;
   }
-  .reroll-sm:hover:not(:disabled) { filter: brightness(1.3); transform: translateY(-1px); }
-  .reroll-sm:disabled { opacity: 0.4; }
+  .reroll-sm:hover:not(:disabled) {
+    filter: brightness(1.3);
+    transform: translateY(-1px);
+  }
+  .reroll-sm:disabled {
+    opacity: 0.4;
+  }
 
   .dl {
     flex-shrink: 0;
@@ -1274,7 +1361,10 @@
     padding: 0 0.7rem;
     font-size: 0.72rem;
     font-weight: 700;
-    transition: filter 0.15s ease, transform 0.12s ease, color 0.15s ease;
+    transition:
+      filter 0.15s ease,
+      transform 0.12s ease,
+      color 0.15s ease;
   }
   .prev-chip:hover {
     filter: brightness(1.4);
@@ -1370,7 +1460,8 @@
 
   /* ── UI Aberration & Jitter ── */
   .app-chaos-container {
-    filter: hue-rotate(calc(var(--chaos, 0) * 12deg)) contrast(calc(1 + var(--chaos, 0) * 0.1));
+    filter: hue-rotate(calc(var(--chaos, 0) * 12deg))
+      contrast(calc(1 + var(--chaos, 0) * 0.1));
     transition: filter 0.1s ease;
     animation: ui-jitter calc(12s - var(--chaos, 0) * 11s) steps(1) infinite;
     will-change: transform, filter;
@@ -1383,10 +1474,18 @@
       transform: none;
     }
     95% {
-      transform: translate(calc(var(--chaos, 0) * 2px), calc(var(--chaos, 0) * -1px)) skewX(calc(var(--chaos, 0) * 0.4deg));
+      transform: translate(
+          calc(var(--chaos, 0) * 2px),
+          calc(var(--chaos, 0) * -1px)
+        )
+        skewX(calc(var(--chaos, 0) * 0.4deg));
     }
     97% {
-      transform: translate(calc(var(--chaos, 0) * -2px), calc(var(--chaos, 0) * 1px)) skewX(calc(var(--chaos, 0) * -0.4deg));
+      transform: translate(
+          calc(var(--chaos, 0) * -2px),
+          calc(var(--chaos, 0) * 1px)
+        )
+        skewX(calc(var(--chaos, 0) * -0.4deg));
     }
   }
 
