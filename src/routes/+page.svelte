@@ -104,18 +104,24 @@
   // image (the Aphex-Twin trick). Lazy-loaded so it doesn't bloat first paint.
   let heardUrl = ""; // object URL of the generated WAV
   let hearing = false;
-  $: if (hero) {
+  let heardForHero = null; // which hero heardUrl belongs to, so a fresh hero clears it
+  // NB: this must read `hero` only, never `heardUrl` — an effect that both reads
+  // and writes the same state re-triggers itself and wipes heardUrl the instant
+  // hearIt() sets it (Svelte tracks every store read inside as a dependency).
+  $: if (hero !== heardForHero) {
     if (heardUrl) URL.revokeObjectURL(heardUrl);
     heardUrl = "";
-  } // revoke + reset when hero changes
+    heardForHero = hero;
+  }
   async function hearIt() {
-    if (!lastFiles?.[0] || hearing) return;
+    if (!hero?.blob || hearing) return;
     hearing = true;
     try {
       const { sonifyImage } = await import("$lib/services/corrupt/sonify.js");
-      const { blob } = await sonifyImage(lastFiles[0], { seconds: 4 });
+      const { blob } = await sonifyImage(hero.blob, { seconds: 4 });
       if (heardUrl) URL.revokeObjectURL(heardUrl);
       heardUrl = URL.createObjectURL(blob);
+      heardForHero = hero; // this heardUrl now belongs to the current hero
     } catch (e) {
       error = "couldn't hear that image: " + e.message;
     }

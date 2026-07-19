@@ -495,38 +495,25 @@ function repetition(s, chaos, rnd) {
 }
 
 // ── THE PRESET DECK ────────────────────────────────────────────────
-const PRESETS = [
-  (rnd, chaos) => ({
-    name: "zalgo",
-    fn: (s) => zalgo(s, Math.min(1, chaos + 0.15), rnd),
-  }),
+// Two families, so stacking never ruins a legible rearrangement with
+// symbol-noise soup: REARRANGE presets stay readable (words/lines move,
+// nothing is replaced with garbage glyphs); NOISE presets inject/replace
+// characters. A stacked second preset is always drawn from the SAME
+// family as the first — "burroughs cut-up+scrambled" stays legible,
+// "static+zalgo" still goes full chaos, but "burroughs cut-up+static"
+// (readable collage drowned in symbol noise) can no longer happen.
+const REARRANGE = [
   (rnd, chaos) => ({
     name: "burroughs cut-up",
     fn: (s) => burroughs(s, chaos, rnd),
-  }),
-  (rnd, chaos) => ({
-    name: "vaporwave",
-    fn: (s) => vaporwave(s, chaos, rnd),
-  }),
-  (rnd, chaos) => ({
-    name: "homoglyph",
-    fn: (s) => homoglyph(s, chaos, rnd),
   }),
   (rnd, chaos) => ({
     name: "scrambled",
     fn: (s) => scramble(s, chaos, rnd),
   }),
   (rnd, chaos) => ({
-    name: "leetspeak",
-    fn: (s) => leetspeak(s, chaos, rnd),
-  }),
-  (rnd, chaos) => ({
     name: "stutter",
     fn: (s) => stutter(s, chaos, rnd),
-  }),
-  (rnd, chaos) => ({
-    name: "static",
-    fn: (s) => staticNoise(s, chaos, rnd),
   }),
   (rnd, chaos) => ({
     name: "mirrored",
@@ -537,6 +524,37 @@ const PRESETS = [
     fn: (s) => repetition(s, chaos, rnd),
   }),
 ];
+
+const NOISE = [
+  (rnd, chaos) => ({
+    name: "zalgo",
+    fn: (s) => zalgo(s, Math.min(1, chaos + 0.15), rnd),
+  }),
+  (rnd, chaos) => ({
+    name: "vaporwave",
+    fn: (s) => vaporwave(s, chaos, rnd),
+  }),
+  (rnd, chaos) => ({
+    name: "homoglyph",
+    fn: (s) => homoglyph(s, chaos, rnd),
+  }),
+  (rnd, chaos) => ({
+    name: "leetspeak",
+    fn: (s) => leetspeak(s, chaos, rnd),
+  }),
+  (rnd, chaos) => ({
+    name: "static",
+    fn: (s) => staticNoise(s, chaos, rnd),
+  }),
+];
+
+const PRESETS = [...REARRANGE, ...NOISE];
+// [start, end) index range within PRESETS for whichever family idx falls in.
+function familyRange(idx) {
+  return idx < REARRANGE.length
+    ? [0, REARRANGE.length]
+    : [REARRANGE.length, PRESETS.length];
+}
 
 /**
  * Mangle text using a cosmos-picked preset. At high chaos, a second preset
@@ -561,14 +579,19 @@ export function mangleText(raw, { rnd, chaos } = {}) {
   }
   let note = preset.name;
 
-  // High chaos: stack a second preset (a genuinely different one — compare
-  // deck indices, not invoked {name, fn} objects)
+  // High chaos: stack a second preset — genuinely different from the first,
+  // but drawn from the SAME family (rearrange vs noise) so a legible
+  // collage never gets buried under symbol noise, and pure noise can still
+  // stack noise-on-noise for full chaos.
   if (chaos > 0.6 && rnd() < chaos) {
-    let secondIdx = Math.floor(rnd() * (PRESETS.length - 1));
-    if (secondIdx >= idx) secondIdx++;
-    const second = PRESETS[secondIdx](rnd, chaos);
-    text = second.fn(text);
-    note = `${preset.name}+${second.name}`;
+    const [start, end] = familyRange(idx);
+    if (end - start > 1) {
+      let secondIdx = start + Math.floor(rnd() * (end - start - 1));
+      if (secondIdx >= idx) secondIdx++;
+      const second = PRESETS[secondIdx](rnd, chaos);
+      text = second.fn(text);
+      note = `${preset.name}+${second.name}`;
+    }
   }
 
   return { text, note };

@@ -10,7 +10,8 @@
 //
 // Cost model: this runs in real time (a 10s clip takes 10s), so we cap at
 // 20s and process at ≤640px wide. Heavy per-pixel effects (liquidDisplace,
-// recursiveSort, warp…) are image-only; the VIDEO_DECK is the cheap cuts.
+// liquidMelt, recursiveSort, warp…) are image-only; the VIDEO_DECK is the
+// cheap cuts.
 
 import { EFFECTS } from "./mutations.js";
 

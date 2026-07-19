@@ -38,6 +38,86 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+// ── 2D Simplex noise (Ashima/webgl-noise algorithm, ported to plain JS) ──
+// Ported from the GLSL `snoise` in collidingScopes/liquid-logo
+// (fragment-shader.glsl, MIT) — organic blob noise instead of a sine grid,
+// so displacement fields feel like flowing liquid rather than a wave pool.
+// Kept self-contained (no deps) since this is the only place it's used.
+const _grad3 = [
+  [1, 1],
+  [-1, 1],
+  [1, -1],
+  [-1, -1],
+  [1, 0],
+  [-1, 0],
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [0, 1],
+  [0, -1],
+];
+function makeSimplex2D(rnd) {
+  const perm = new Uint8Array(512);
+  const p = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) p[i] = i;
+  for (let i = 255; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const t = p[i];
+    p[i] = p[j];
+    p[j] = t;
+  }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+
+  const F2 = 0.5 * (Math.sqrt(3) - 1);
+  const G2 = (3 - Math.sqrt(3)) / 6;
+
+  return function snoise2(xin, yin) {
+    const s = (xin + yin) * F2;
+    const i = Math.floor(xin + s);
+    const j = Math.floor(yin + s);
+    const t = (i + j) * G2;
+    const X0 = i - t;
+    const Y0 = j - t;
+    const x0 = xin - X0;
+    const y0 = yin - Y0;
+
+    const i1 = x0 > y0 ? 1 : 0;
+    const j1 = x0 > y0 ? 0 : 1;
+
+    const x1 = x0 - i1 + G2;
+    const y1 = y0 - j1 + G2;
+    const x2 = x0 - 1 + 2 * G2;
+    const y2 = y0 - 1 + 2 * G2;
+
+    const ii = i & 255;
+    const jj = j & 255;
+    const gi0 = perm[ii + perm[jj]] % 12;
+    const gi1 = perm[ii + i1 + perm[jj + j1]] % 12;
+    const gi2 = perm[ii + 1 + perm[jj + 1]] % 12;
+
+    let n0 = 0,
+      n1 = 0,
+      n2 = 0;
+    let t0 = 0.5 - x0 * x0 - y0 * y0;
+    if (t0 >= 0) {
+      t0 *= t0;
+      n0 = t0 * t0 * (_grad3[gi0][0] * x0 + _grad3[gi0][1] * y0);
+    }
+    let t1 = 0.5 - x1 * x1 - y1 * y1;
+    if (t1 >= 0) {
+      t1 *= t1;
+      n1 = t1 * t1 * (_grad3[gi1][0] * x1 + _grad3[gi1][1] * y1);
+    }
+    let t2 = 0.5 - x2 * x2 - y2 * y2;
+    if (t2 >= 0) {
+      t2 *= t2;
+      n2 = t2 * t2 * (_grad3[gi2][0] * x2 + _grad3[gi2][1] * y2);
+    }
+    return 70 * (n0 + n1 + n2); // roughly -1..1
+  };
+}
+
 // ── THE PRESET DECK ──
 // Each is (ctx, w, h, rnd, chaos) => void. Add new effects freely.
 const EFFECTS = {
@@ -826,6 +906,61 @@ const EFFECTS = {
     }
     ctx.putImageData(out, 0, 0);
   },
+  // Liquid melt — simplex-noise-driven pixel displacement (liquidDisplace's
+  // organic cousin: blob noise instead of sine waves, so it flows like
+  // molten metal instead of rippling like a wave pool). Ported technique
+  // from collidingScopes/liquid-logo's applyNoiseDistortion, minus WebGL —
+  // runs straight on the 2D canvas buffer like every other effect here.
+  liquidMelt(ctx, w, h, rnd, chaos, input = {}) {
+    const src = ctx.getImageData(0, 0, w, h);
+    const out = ctx.createImageData(w, h);
+    const srcData = src.data;
+    const outData = out.data;
+    const snoise2 = makeSimplex2D(rnd);
+
+    // Synth routing: mouse X sets noise frequency (tight ripples <-> big blobs)
+    const dxIn = (input.x || 0) / (input.viewW || w || 1);
+    const freq = 0.006 + dxIn * 0.02;
+    // Mouse Y + void pull set displacement amplitude — dying moon melts harder
+    const dyIn = (input.y || 0) / (input.viewH || h || 1);
+    const voidPull = input.voidPull || 0;
+    const amp = (10 + dyIn * 50 + chaos * 40) * (1 + voidPull * 0.5);
+
+    const t = rnd() * 100; // per-channel time offsets so RGB melt out of sync
+    const scale = 1 / Math.max(w, h);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const nx = x * scale;
+        const ny = y * scale;
+
+        const nR = snoise2(nx * (1 / freq) * 0.02 + t, ny * (1 / freq) * 0.02);
+        const nG = snoise2(
+          nx * (1 / freq) * 0.02 + t + 31.7,
+          ny * (1 / freq) * 0.02 + 17.3,
+        );
+        const nB = snoise2(
+          nx * (1 / freq) * 0.02 + t + 71.1,
+          ny * (1 / freq) * 0.02 + 53.9,
+        );
+
+        const rx = clamp(Math.round(x + nR * amp), 0, w - 1);
+        const ry = clamp(Math.round(y + nR * amp * 0.7), 0, h - 1);
+        const gx = clamp(Math.round(x + nG * amp), 0, w - 1);
+        const gy = clamp(Math.round(y + nG * amp * 0.7), 0, h - 1);
+        const bx = clamp(Math.round(x + nB * amp), 0, w - 1);
+        const by = clamp(Math.round(y + nB * amp * 0.7), 0, h - 1);
+
+        outData[i] = srcData[(ry * w + rx) * 4];
+        outData[i + 1] = srcData[(gy * w + gx) * 4 + 1];
+        outData[i + 2] = srcData[(by * w + bx) * 4 + 2];
+        outData[i + 3] = srcData[i + 3];
+      }
+    }
+    ctx.putImageData(out, 0, 0);
+  },
+
   recursiveSort(ctx, w, h, rnd, chaos) {
     const imgData = ctx.getImageData(0, 0, w, h);
     const data = imgData.data;
@@ -943,6 +1078,7 @@ const TIERS = {
     "posterize",
     "feedbackLoops",
     "liquidDisplace",
+    "liquidMelt",
   ],
   drastic: ["invert", "asciiMatrix", "retroDither", "recursiveSort"],
 };
