@@ -1,6 +1,7 @@
 <script>
   import Modal from "./Modal.svelte";
   import { isSupporter, setSupporter, redeemCode, LIMITS } from "$lib/services/supporterService.js";
+  import { dev } from "$app/environment";
 
   export let open = false;
 
@@ -9,10 +10,17 @@
 
   let code = "";
   let codeMsg = "";
-  function tryCode() {
-    const ok = redeemCode(code.trim());
+  let checking = false;
+
+  async function tryCode() {
+    const c = code.trim();
+    if (!c || checking) return;
+    checking = true;
+    codeMsg = "checking…";
+    const ok = await redeemCode(c);
     codeMsg = ok ? "✓ unlocked — thank you!" : "hmm, that code didn't work";
     if (ok) code = "";
+    checking = false;
   }
 </script>
 
@@ -22,7 +30,9 @@
       <p class="thanks">You're a Contributor — thank you! 💜</p>
       <p class="sub">Bigger files, bigger batches, and first dibs on new tricks are all yours.</p>
     </div>
-    <button class="ghost" on:click={() => setSupporter(false)}>(dev) turn off</button>
+    {#if dev}
+      <button class="ghost" on:click={() => setSupporter(false)}>(dev) turn off</button>
+    {/if}
   {:else}
     <p class="pitch">
       Corruptor is free and always will be. Contributors chip in <strong>$9/year</strong>
@@ -50,13 +60,15 @@
           placeholder="words-go-here"
           on:keydown={(e) => e.key === "Enter" && tryCode()}
         />
-        <button class="redeem" on:click={tryCode} disabled={!code.trim()}>Redeem</button>
+        <button class="redeem" on:click={tryCode} disabled={!code.trim() || checking}>Redeem</button>
       </div>
       {#if codeMsg}<p class="code-msg">{codeMsg}</p>{/if}
       <p class="code-hint">Codes are for gifts and your other devices.</p>
     </div>
 
-    <button class="ghost" on:click={() => setSupporter(true)}>(dev) simulate</button>
+    {#if dev}
+      <button class="ghost" on:click={() => setSupporter(true)}>(dev) simulate</button>
+    {/if}
   {/if}
 
   <p class="fine">No accounts. No tracking. Files never leave your device.</p>
