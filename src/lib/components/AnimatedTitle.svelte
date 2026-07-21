@@ -20,7 +20,7 @@
     style="left: -120px; right: -120px; top: -10px; bottom: -10px; pointer-events: none;"
   ></span>
   <h1
-    class="staggered-text title-ink mb-1 cursor-default select-none text-center text-[clamp(3rem,7.5vmin_+_1rem,5.5rem)] font-black tracking-normal [font-feature-settings:'kern'_1] [font-kerning:normal] [font-variation-settings:'wght'_900,'opsz'_32] [letter-spacing:0] relative group transition-all duration-300 hover:scale-[1.02] chromatic-title electric-flicker text-glitch-hover"
+    class="staggered-text title-ink mb-1 cursor-default select-none text-center text-[clamp(3rem,9vmin_+_1.1rem,8rem)] font-black tracking-normal [font-feature-settings:'kern'_1] [font-kerning:normal] [font-variation-settings:'wght'_900,'opsz'_32] [letter-spacing:0] relative group transition-all duration-300 hover:scale-[1.02] chromatic-title electric-flicker text-glitch-hover"
     data-text={title}
     aria-label={title}
   >
@@ -55,7 +55,7 @@
 </div>
 
 <p
-  class="slide-in-subtitle mx-auto mb-0 mt-3 max-w-prose cursor-default select-none text-center text-base font-medium leading-relaxed tracking-normal text-gray-600 sm:mt-4 sm:text-lg"
+  class="slide-in-subtitle mx-auto mb-6 mt-3 max-w-prose cursor-default select-none text-center text-sm font-medium leading-relaxed tracking-normal text-gray-600 sm:mb-7 sm:mt-6 sm:text-lg md:text-xl lg:text-2xl"
 >
   {subtitle}
 </p>
