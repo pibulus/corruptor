@@ -1,0 +1,28 @@
+# Added 2026-07-31. Without this file Netlify guessed a publish directory and
+# the deployed site went stale: og-image.png 404'd and the Content-Security-
+# Policy added earlier that day never went live, while the domain kept happily
+# serving an older build. A deploy would report success and change nothing.
+#
+# DEPLOY_TARGET=netlify is what makes svelte.config.js pick adapter-netlify
+# over adapter-node. It has to exist as an environment variable on the Netlify
+# project as well — setting it only here leaves `netlify deploy --build` from a
+# laptop still producing a Node server bundle that Netlify cannot serve.
+#
+# adapter-netlify writes static assets to build/ and the serverless function to
+# .netlify/, so publish is build/.
+#
+# NOTE: deliberately NO [[headers]] block. Nothing here is prerendered, so
+# src/hooks.server.js runs for every response and is the single source of
+# security headers. A second source is how ZipList briefly ended up with two
+# conflicting header definitions and no CSP at all.
+#
+# Careful with `rm -rf .netlify` when cleaning builds: that directory holds
+# both the adapter output AND Netlify's own state.json project link. Deleting
+# it unlinks the project and every CLI command then fails with "No project id
+# found" until you `netlify link --name corruptor-netlify`.
+[build]
+  command = "npm run build"
+  publish = "build"
+
+[build.environment]
+  DEPLOY_TARGET = "netlify"
