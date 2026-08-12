@@ -20,19 +20,22 @@
 // - img-src/media-src allow data: and blob: because that IS the app: files
 //   are read locally, mangled, and re-rendered through canvas and object
 //   URLs. Without blob: here the corrupted output simply doesn't display.
-// - connect-src is 'self' only: the ffmpeg core and .wasm are deliberately
+// - script-src/connect-src also allow fleetcount.pibulus.deno.net: the visit
+//   beacon in app.html loads from there and pings back via sendBeacon/fetch
+//   (sendBeacon is governed by connect-src). Same pattern as talktype/ziplist.
+// - connect-src is otherwise 'self': the ffmpeg core and .wasm are deliberately
 //   served same-origin from /ffmpeg (copied in by the prebuild script), not
 //   from a CDN. The github.com and ko-fi.com URLs in the About modal are
 //   outbound links, not fetched subresources, so they need no allowance
 //   here — a link is a navigation, not a connection.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://fleetcount.pibulus.deno.net",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
-  "connect-src 'self'",
+  "connect-src 'self' https://fleetcount.pibulus.deno.net",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "base-uri 'self'",
