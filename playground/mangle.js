@@ -19,30 +19,42 @@ const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
-    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     t[n] = c;
   }
   return t;
 })();
 
 function crc32(bytes, start, length) {
-  let c = 0xFFFFFFFF;
+  let c = 0xffffffff;
   const end = start + length;
-  for (let i = start; i < end; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
-  return (c ^ 0xFFFFFFFF) >>> 0;
+  for (let i = start; i < end; i++)
+    c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
 }
 
 // Entropy hook: corruptService injects a seeded RNG (cosmic seed) so a given
 // moment-under-a-given-sky yields a reproducible curse. Defaults to Math.random.
 let RND = Math.random;
-export function setRng(fn) { RND = fn || Math.random; }
+export function setRng(fn) {
+  RND = fn || Math.random;
+}
 
-function randomBitFlip() { return 1 << ((RND() * 8) | 0); }
+function randomBitFlip() {
+  return 1 << ((RND() * 8) | 0);
+}
 
 // ===================================================================
 // CORRUPTION STRATEGIES — spatial patterns that concentrate damage
 // ===================================================================
-export const STRATEGIES = ['uniform', 'blocks', 'gradient', 'burst', 'wave', 'stripes'];
+export const STRATEGIES = [
+  "uniform",
+  "blocks",
+  "gradient",
+  "burst",
+  "wave",
+  "stripes",
+];
 
 // Returns a position→intensity-multiplier function for a given range.
 // Uses the seeded RNG so the pattern is deterministic for a given seed.
@@ -50,15 +62,14 @@ function makePattern(strategy, rangeLen) {
   if (!rangeLen || rangeLen <= 0) return () => 1;
 
   switch (strategy) {
-
     // ── uniform: current behaviour, full coverage ─────────────────
-    case 'uniform':
+    case "uniform":
       return () => 1;
 
     // ── blocks: checkerboard of clean/cursed blocks ───────────────
-    case 'blocks': {
-      const count = 4 + Math.floor(RND() * 20);        // 4–23 blocks
-      const ratio  = 0.3 + RND() * 0.5;                // 30–80% active
+    case "blocks": {
+      const count = 4 + Math.floor(RND() * 20); // 4–23 blocks
+      const ratio = 0.3 + RND() * 0.5; // 30–80% active
       const blockLen = rangeLen / count;
       const active = new Set();
       for (let i = 0; i < count; i++) {
@@ -73,9 +84,9 @@ function makePattern(strategy, rangeLen) {
     }
 
     // ── gradient: ramps up (or down) across the byte range ───────
-    case 'gradient': {
-      const dir   = RND() > 0.5 ? 1 : -1;              // forward or reverse
-      const curve = 0.5 + RND() * 3.0;                 // power curve 0.5–3.5
+    case "gradient": {
+      const dir = RND() > 0.5 ? 1 : -1; // forward or reverse
+      const curve = 0.5 + RND() * 3.0; // power curve 0.5–3.5
       return (pos) => {
         const t = dir > 0 ? pos / rangeLen : 1 - pos / rangeLen;
         return Math.pow(t, curve);
@@ -83,13 +94,13 @@ function makePattern(strategy, rangeLen) {
     }
 
     // ── burst: 1–3 intense corruption zones ──────────────────────
-    case 'burst': {
-      const count = 1 + Math.floor(RND() * 3);          // 1–3 bursts
+    case "burst": {
+      const count = 1 + Math.floor(RND() * 3); // 1–3 bursts
       const bursts = [];
       for (let i = 0; i < count; i++) {
         bursts.push({
-          center: 0.1 + RND() * 0.8,                    // avoid extreme edges
-          radius: 0.03 + RND() * 0.28                   // 3–31% of range
+          center: 0.1 + RND() * 0.8, // avoid extreme edges
+          radius: 0.03 + RND() * 0.28, // 3–31% of range
         });
       }
       return (pos) => {
@@ -104,10 +115,10 @@ function makePattern(strategy, rangeLen) {
     }
 
     // ── wave: sine-wave bands of intensity ───────────────────────
-    case 'wave': {
-      const freq  = 1 + RND() * 12;                     // 1–13 waves
+    case "wave": {
+      const freq = 1 + RND() * 12; // 1–13 waves
       const phase = RND() * Math.PI * 2;
-      const floor = 0.05 + RND() * 0.3;                 // base intensity 5–35%
+      const floor = 0.05 + RND() * 0.3; // base intensity 5–35%
       return (pos) => {
         const t = (pos / rangeLen) * freq * Math.PI * 2 + phase;
         return floor + (1 - floor) * ((Math.sin(t) + 1) / 2);
@@ -115,9 +126,9 @@ function makePattern(strategy, rangeLen) {
     }
 
     // ── stripes: thin periodic bands ─────────────────────────────
-    case 'stripes': {
-      const count = 3 + Math.floor(RND() * 18);         // 3–20 stripes
-      const width = 0.03 + RND() * 0.25;                // stripe width %
+    case "stripes": {
+      const count = 3 + Math.floor(RND() * 18); // 3–20 stripes
+      const width = 0.03 + RND() * 0.25; // stripe width %
       return (pos) => {
         const stripeLen = rangeLen / count;
         const t = (pos % stripeLen) / stripeLen;
@@ -134,7 +145,7 @@ function makePattern(strategy, rangeLen) {
 // More interesting than always bit-flipping. Effect chosen randomly per byte.
 function corruptByte(b) {
   const roll = RND();
-  if (roll < 0.50) {
+  if (roll < 0.5) {
     // 50% — classic bit flip (single random bit)
     const flip = randomBitFlip();
     const flipped = b ^ flip;
@@ -142,8 +153,8 @@ function corruptByte(b) {
     return flipped;
   } else if (roll < 0.75) {
     // 25% — bit shift left (colors bleed right, data shifts)
-    return (b << 1) & 0xFF;
-  } else if (roll < 0.90) {
+    return (b << 1) & 0xff;
+  } else if (roll < 0.9) {
     // 15% — bit shift right (logical, no sign-extension)
     return b >>> 1;
   } else if (roll < 0.95) {
@@ -151,7 +162,7 @@ function corruptByte(b) {
     return 0;
   } else {
     // 5% — full saturation (creates white/max-value bands)
-    return 0xFF;
+    return 0xff;
   }
 }
 
@@ -166,7 +177,7 @@ function corruptByte(b) {
 function mangleJPEG(bytes, intensity, pattern) {
   let sos = -1;
   for (let i = 0; i < bytes.length - 3; i++) {
-    if (bytes[i] === 0xFF && bytes[i + 1] === 0xDA) {
+    if (bytes[i] === 0xff && bytes[i + 1] === 0xda) {
       const segLen = (bytes[i + 2] << 8) | bytes[i + 3];
       sos = i + 2 + segLen;
       break;
@@ -176,18 +187,21 @@ function mangleJPEG(bytes, intensity, pattern) {
 
   let eoi = bytes.length;
   for (let i = bytes.length - 2; i > sos; i--) {
-    if (bytes[i] === 0xFF && bytes[i + 1] === 0xD9) { eoi = i; break; }
+    if (bytes[i] === 0xff && bytes[i + 1] === 0xd9) {
+      eoi = i;
+      break;
+    }
   }
 
   const range = eoi - sos;
   for (let i = sos; i < eoi; i++) {
-    if (bytes[i] === 0xFF) continue;
-    if (i > 0 && bytes[i - 1] === 0xFF) continue;
+    if (bytes[i] === 0xff) continue;
+    if (i > 0 && bytes[i - 1] === 0xff) continue;
     const mult = pattern(i - sos, range);
     if (mult <= 0) continue;
     if (RND() < intensity * mult) {
       const flipped = corruptByte(bytes[i]);
-      if (flipped === 0xFF) continue; // don't manufacture markers
+      if (flipped === 0xff) continue; // don't manufacture markers
       bytes[i] = flipped;
     }
   }
@@ -202,11 +216,18 @@ function manglePNG(bytes, intensity, pattern) {
 
   let off = 8;
   while (off + 12 <= bytes.length) {
-    const len = (bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3];
+    const len =
+      (bytes[off] << 24) |
+      (bytes[off + 1] << 16) |
+      (bytes[off + 2] << 8) |
+      bytes[off + 3];
     if (len < 0 || off + 8 + len + 4 > bytes.length) break;
-    const t0 = bytes[off + 4], t1 = bytes[off + 5], t2 = bytes[off + 6], t3 = bytes[off + 7];
+    const t0 = bytes[off + 4],
+      t1 = bytes[off + 5],
+      t2 = bytes[off + 6],
+      t3 = bytes[off + 7];
     const isIDAT = t0 === 0x49 && t1 === 0x44 && t2 === 0x41 && t3 === 0x54;
-    const isIEND = t0 === 0x49 && t1 === 0x45 && t2 === 0x4E && t3 === 0x44;
+    const isIEND = t0 === 0x49 && t1 === 0x45 && t2 === 0x4e && t3 === 0x44;
     const dataStart = off + 8;
     const dataEnd = dataStart + len;
     if (isIDAT && len > 4) {
@@ -216,14 +237,17 @@ function manglePNG(bytes, intensity, pattern) {
       for (let i = flipStart; i < dataEnd; i++) {
         const mult = pattern(i - flipStart, range);
         if (mult <= 0) continue;
-        if (RND() < intensity * mult) { bytes[i] = corruptByte(bytes[i]); touched = true; }
+        if (RND() < intensity * mult) {
+          bytes[i] = corruptByte(bytes[i]);
+          touched = true;
+        }
       }
       if (touched) {
         const crc = crc32(bytes, off + 4, 4 + len);
-        bytes[dataEnd]     = (crc >>> 24) & 0xFF;
-        bytes[dataEnd + 1] = (crc >>> 16) & 0xFF;
-        bytes[dataEnd + 2] = (crc >>> 8)  & 0xFF;
-        bytes[dataEnd + 3] = crc          & 0xFF;
+        bytes[dataEnd] = (crc >>> 24) & 0xff;
+        bytes[dataEnd + 1] = (crc >>> 16) & 0xff;
+        bytes[dataEnd + 2] = (crc >>> 8) & 0xff;
+        bytes[dataEnd + 3] = crc & 0xff;
       }
     }
     if (isIEND) break;
@@ -273,19 +297,36 @@ function mangleGeneric(bytes, intensity, skipFront, pattern) {
 function mangleMP4(bytes, intensity, pattern) {
   let off = 0;
   while (off + 8 <= bytes.length) {
-    let size = (bytes[off] * 0x1000000) + (bytes[off + 1] << 16) + (bytes[off + 2] << 8) + bytes[off + 3];
-    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+    let size =
+      bytes[off] * 0x1000000 +
+      (bytes[off + 1] << 16) +
+      (bytes[off + 2] << 8) +
+      bytes[off + 3];
+    const type = String.fromCharCode(
+      bytes[off + 4],
+      bytes[off + 5],
+      bytes[off + 6],
+      bytes[off + 7],
+    );
     let dataStart = off + 8;
     if (size === 1) {
       if (off + 16 > bytes.length) break;
-      const hi = (bytes[off + 8] * 0x1000000) + (bytes[off + 9] << 16) + (bytes[off + 10] << 8) + bytes[off + 11];
+      const hi =
+        bytes[off + 8] * 0x1000000 +
+        (bytes[off + 9] << 16) +
+        (bytes[off + 10] << 8) +
+        bytes[off + 11];
       if (hi !== 0) break;
-      size = (bytes[off + 12] * 0x1000000) + (bytes[off + 13] << 16) + (bytes[off + 14] << 8) + bytes[off + 15];
+      size =
+        bytes[off + 12] * 0x1000000 +
+        (bytes[off + 13] << 16) +
+        (bytes[off + 14] << 8) +
+        bytes[off + 15];
       dataStart = off + 16;
     }
     if (size < 8) break;
     const end = Math.min(off + size, bytes.length);
-    if (type === 'mdat') {
+    if (type === "mdat") {
       const flipStart = Math.min(dataStart + 32, end);
       const range = end - flipStart;
       for (let i = flipStart; i < end; i++) {
@@ -303,8 +344,12 @@ function mangleMP4(bytes, intensity, pattern) {
 function readVint(bytes, pos) {
   const first = bytes[pos];
   if (first === undefined || first === 0) return null;
-  let len = 1, mask = 0x80;
-  while (len <= 8 && !(first & mask)) { len++; mask >>= 1; }
+  let len = 1,
+    mask = 0x80;
+  while (len <= 8 && !(first & mask)) {
+    len++;
+    mask >>= 1;
+  }
   if (len > 8 || pos + len > bytes.length) return null;
   let value = first & (mask - 1);
   for (let i = 1; i < len; i++) value = value * 256 + bytes[pos + i];
@@ -314,8 +359,12 @@ function readVint(bytes, pos) {
 function readEbmlId(bytes, pos) {
   const first = bytes[pos];
   if (first === undefined || first === 0) return null;
-  let len = 1, mask = 0x80;
-  while (len <= 4 && !(first & mask)) { len++; mask >>= 1; }
+  let len = 1,
+    mask = 0x80;
+  while (len <= 4 && !(first & mask)) {
+    len++;
+    mask >>= 1;
+  }
   if (len > 4 || pos + len > bytes.length) return null;
   let id = 0;
   for (let i = 0; i < len; i++) id = id * 256 + bytes[pos + i];
@@ -328,7 +377,15 @@ function readEbmlId(bytes, pos) {
 function mangleWebM(bytes, intensity, pattern) {
   let i = -1;
   for (let p = 0; p < bytes.length - 4; p++) {
-    if (bytes[p] === 0x1F && bytes[p + 1] === 0x43 && bytes[p + 2] === 0xB6 && bytes[p + 3] === 0x75) { i = p; break; }
+    if (
+      bytes[p] === 0x1f &&
+      bytes[p + 1] === 0x43 &&
+      bytes[p + 2] === 0xb6 &&
+      bytes[p + 3] === 0x75
+    ) {
+      i = p;
+      break;
+    }
   }
   if (i < 0) return;
   let pos = i + 4;
@@ -336,7 +393,8 @@ function mangleWebM(bytes, intensity, pattern) {
   if (!clusterSize) return;
   pos += clusterSize[1];
   let end = bytes.length;
-  if (clusterSize[0] > 0 && pos + clusterSize[0] <= bytes.length) end = pos + clusterSize[0];
+  if (clusterSize[0] > 0 && pos + clusterSize[0] <= bytes.length)
+    end = pos + clusterSize[0];
 
   let guard = 0;
   while (pos < end && guard++ < 200000) {
@@ -347,7 +405,7 @@ function mangleWebM(bytes, intensity, pattern) {
     const dataStart = pos + idR[1] + sizeR[1];
     let dataEnd = dataStart + sizeR[0];
     if (dataEnd > end || dataEnd < dataStart) dataEnd = end;
-    if (idR[0] === 0xA3 || idR[0] === 0xA1) {
+    if (idR[0] === 0xa3 || idR[0] === 0xa1) {
       const tn = readVint(bytes, dataStart);
       const hdr = (tn ? tn[1] : 1) + 3;
       const flipStart = dataStart + hdr;
@@ -366,49 +424,60 @@ function mangleWebM(bytes, intensity, pattern) {
 function isMP4(bytes) {
   if (bytes.length < 12) return false;
   for (let off = 0; off < Math.min(64, bytes.length - 8); off += 4) {
-    const t0 = bytes[off + 4], t1 = bytes[off + 5], t2 = bytes[off + 6], t3 = bytes[off + 7];
+    const t0 = bytes[off + 4],
+      t1 = bytes[off + 5],
+      t2 = bytes[off + 6],
+      t3 = bytes[off + 7];
     if (t0 === 0x66 && t1 === 0x74 && t2 === 0x79 && t3 === 0x70) return true;
     if (t0 === 0x73 && t1 === 0x74 && t2 === 0x79 && t3 === 0x70) return true;
-    if (t0 === 0x6D && t1 === 0x6F && t2 === 0x6F && t3 === 0x66) return true;
+    if (t0 === 0x6d && t1 === 0x6f && t2 === 0x6f && t3 === 0x66) return true;
   }
   return false;
 }
 
 function isWebM(bytes) {
-  return bytes.length > 4 && bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3;
+  return (
+    bytes.length > 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3
+  );
 }
 
 // Dispatch on MIME type. Mutates `bytes` in place.
 // `strategy` selects the spatial pattern (default 'uniform').
-export function mangle(bytes, contentType, intensity, strategy = 'uniform') {
+export function mangle(bytes, contentType, intensity, strategy = "uniform") {
   if (intensity <= 0) return;
-  const ct = contentType || '';
+  const ct = contentType || "";
 
   // Build a pattern function once for this corruption pass.
   // Estimate the corruptible range so the pattern spans it.
   let rangeEstimate = bytes.length;
-  if (ct.startsWith('image/gif')) rangeEstimate = Math.max(0, bytes.length - 801);
+  if (ct.startsWith("image/gif"))
+    rangeEstimate = Math.max(0, bytes.length - 801);
   const pattern = makePattern(strategy, rangeEstimate);
 
-  if (ct.startsWith('image/jpeg') || ct.startsWith('image/jpg')) {
+  if (ct.startsWith("image/jpeg") || ct.startsWith("image/jpg")) {
     mangleJPEG(bytes, intensity, pattern);
-  } else if (ct.startsWith('image/png')) {
+  } else if (ct.startsWith("image/png")) {
     manglePNG(bytes, intensity, pattern);
-  } else if (ct.startsWith('image/webp')) {
+  } else if (ct.startsWith("image/webp")) {
     mangleWebP(bytes, intensity, pattern);
-  } else if (ct.startsWith('image/gif')) {
+  } else if (ct.startsWith("image/gif")) {
     mangleGIF(bytes, intensity, pattern);
-  } else if (ct.startsWith('image/avif') || ct.startsWith('image/heic')) {
+  } else if (ct.startsWith("image/avif") || ct.startsWith("image/heic")) {
     mangleGeneric(bytes, intensity * 0.3, 4096, pattern);
-  } else if (ct.startsWith('image/svg')) {
+  } else if (ct.startsWith("image/svg")) {
     // XML — byte flipping just produces parse errors. Skip.
-  } else if (ct.startsWith('image/')) {
+  } else if (ct.startsWith("image/")) {
     mangleGeneric(bytes, intensity * 0.5, 256, pattern);
-  } else if (ct.startsWith('video/') || ct === 'application/octet-stream') {
+  } else if (ct.startsWith("video/") || ct === "application/octet-stream") {
     if (isMP4(bytes)) mangleMP4(bytes, intensity * 0.8, pattern);
     else if (isWebM(bytes)) mangleWebM(bytes, intensity * 0.6, pattern);
-    else if (ct.startsWith('video/')) mangleGeneric(bytes, intensity * 0.2, 16384, pattern);
-  } else if (ct.startsWith('audio/')) {
+    else if (ct.startsWith("video/"))
+      mangleGeneric(bytes, intensity * 0.2, 16384, pattern);
+  } else if (ct.startsWith("audio/")) {
     if (isMP4(bytes)) mangleMP4(bytes, intensity * 0.6, pattern);
     else mangleGeneric(bytes, intensity * 0.25, 4096, pattern);
   }

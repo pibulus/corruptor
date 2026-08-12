@@ -19,14 +19,14 @@ function encodeWAV(channels, sampleRate) {
   const view = new DataView(buf);
 
   // RIFF header
-  writeString(view, 0, 'RIFF');
+  writeString(view, 0, "RIFF");
   view.setUint32(4, 36 + dataSize, true);
-  writeString(view, 8, 'WAVE');
+  writeString(view, 8, "WAVE");
 
   // fmt chunk
-  writeString(view, 12, 'fmt ');
-  view.setUint32(16, 16, true);                     // chunk size
-  view.setUint16(20, 1, true);                      // PCM format
+  writeString(view, 12, "fmt ");
+  view.setUint32(16, 16, true); // chunk size
+  view.setUint16(20, 1, true); // PCM format
   view.setUint16(22, numChannels, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, byteRate, true);
@@ -34,7 +34,7 @@ function encodeWAV(channels, sampleRate) {
   view.setUint16(34, bitsPerSample, true);
 
   // data chunk
-  writeString(view, 36, 'data');
+  writeString(view, 36, "data");
   view.setUint32(40, dataSize, true);
 
   // Interleave and write samples as Int16
@@ -42,18 +42,19 @@ function encodeWAV(channels, sampleRate) {
   for (let i = 0; i < numSamples; i++) {
     for (let c = 0; c < numChannels; c++) {
       let s = channels[c][i];
-      s = Math.max(-1, Math.min(1, s));             // clamp
-      s = s < 0 ? s * 0x8000 : s * 0x7FFF;          // Float32 → Int16
+      s = Math.max(-1, Math.min(1, s)); // clamp
+      s = s < 0 ? s * 0x8000 : s * 0x7fff; // Float32 → Int16
       view.setInt16(offset, s | 0, true);
       offset += 2;
     }
   }
 
-  return new Blob([buf], { type: 'audio/wav' });
+  return new Blob([buf], { type: "audio/wav" });
 }
 
 function writeString(view, offset, str) {
-  for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  for (let i = 0; i < str.length; i++)
+    view.setUint8(offset + i, str.charCodeAt(i));
 }
 
 // ===================================================================
@@ -83,10 +84,10 @@ function downsample(samples, intensity, rng) {
 
 // ── Stutter: grain-based chop, repeat, and skip ───────────────────
 function stutter(samples, sampleRate, intensity, rng) {
-  const grainMs = 5 + (1 - intensity) * 200;              // 5–200ms grains
-  const grainLen = Math.max(1, Math.round(sampleRate * grainMs / 1000));
-  const repeatProb = intensity * 0.6;                      // how often to stutter
-  const maxRepeats = 1 + Math.floor(intensity * 8);        // repeats per stutter
+  const grainMs = 5 + (1 - intensity) * 200; // 5–200ms grains
+  const grainLen = Math.max(1, Math.round((sampleRate * grainMs) / 1000));
+  const repeatProb = intensity * 0.6; // how often to stutter
+  const maxRepeats = 1 + Math.floor(intensity * 8); // repeats per stutter
 
   const output = new Float32Array(samples.length);
   let outPos = 0;
@@ -124,8 +125,8 @@ function stutter(samples, sampleRate, intensity, rng) {
 
 // ── Reverse: flip random chunks backward ──────────────────────────
 function reverse(samples, sampleRate, intensity, rng) {
-  const chunkMs = 20 + (1 - intensity) * 500;             // 20–500ms chunks
-  const chunkLen = Math.max(4, Math.round(sampleRate * chunkMs / 1000));
+  const chunkMs = 20 + (1 - intensity) * 500; // 20–500ms chunks
+  const chunkLen = Math.max(4, Math.round((sampleRate * chunkMs) / 1000));
   const prob = intensity * 0.8;
 
   for (let pos = 0; pos < samples.length; pos += chunkLen) {
@@ -145,8 +146,8 @@ function reverse(samples, sampleRate, intensity, rng) {
 // ── Ringmod: multiply by carrier sine → robot/alien ───────────────
 function ringmod(samples, sampleRate, intensity, rng) {
   // Carrier frequency sweeps with intensity
-  const baseFreq = 30 + intensity * 2000;                  // 30–2030 Hz
-  const wobble = intensity * 20;                           // FM wobble depth
+  const baseFreq = 30 + intensity * 2000; // 30–2030 Hz
+  const wobble = intensity * 20; // FM wobble depth
   const wobbleRate = 0.5 + intensity * 15;
 
   for (let i = 0; i < samples.length; i++) {
@@ -161,7 +162,7 @@ function ringmod(samples, sampleRate, intensity, rng) {
 
 // ── Distort: soft-clip waveshaping + hard clip cascading ──────────
 function distort(samples, intensity, rng) {
-  const drive = 1 + intensity * 25;                        // 1–26x gain
+  const drive = 1 + intensity * 25; // 1–26x gain
   const mix = 0.3 + intensity * 0.7;
 
   for (let i = 0; i < samples.length; i++) {
@@ -176,9 +177,9 @@ function distort(samples, intensity, rng) {
 
 // ── Echomelt: feedback delay that spirals into noise ──────────────
 function echomelt(samples, sampleRate, intensity, rng) {
-  const delayMs = 30 + intensity * 400;                    // 30–430ms
-  const delaySamps = Math.round(sampleRate * delayMs / 1000);
-  const feedback = 0.3 + intensity * 0.65;                 // 0.3–0.95
+  const delayMs = 30 + intensity * 400; // 30–430ms
+  const delaySamps = Math.round((sampleRate * delayMs) / 1000);
+  const feedback = 0.3 + intensity * 0.65; // 0.3–0.95
   const wet = 0.2 + intensity * 0.8;
 
   const output = new Float32Array(samples.length);
@@ -202,13 +203,20 @@ function echomelt(samples, sampleRate, intensity, rng) {
 
 // ── Speedwarp: variable-speed sections (tape-stop / chipmunk) ────
 function speedwarp(samples, sampleRate, intensity, rng) {
-  const sectionMs = 50 + (1 - intensity) * 800;            // 50–800ms sections
-  const sectionLen = Math.max(1, Math.round(sampleRate * sectionMs / 1000));
+  const sectionMs = 50 + (1 - intensity) * 800; // 50–800ms sections
+  const sectionLen = Math.max(1, Math.round((sampleRate * sectionMs) / 1000));
   const output = new Float32Array(samples.length);
   let outPos = 0;
 
-  for (let pos = 0; pos < samples.length && outPos < output.length; pos += sectionLen) {
-    const section = samples.subarray(pos, Math.min(pos + sectionLen, samples.length));
+  for (
+    let pos = 0;
+    pos < samples.length && outPos < output.length;
+    pos += sectionLen
+  ) {
+    const section = samples.subarray(
+      pos,
+      Math.min(pos + sectionLen, samples.length),
+    );
     // Speed factor: 0.25x (slow-down) to 4x (chipmunk)
     const speed = 0.25 + rng() * intensity * 15;
     const clamped = Math.max(0.1, Math.min(10, speed));
@@ -242,23 +250,34 @@ function speedwarp(samples, sampleRate, intensity, rng) {
 // ===================================================================
 
 export const AUDIO_EFFECTS = [
-  'bitcrush',
-  'downsample',
-  'stutter',
-  'reverse',
-  'ringmod',
-  'distort',
-  'echomelt',
-  'speedwarp'
+  "bitcrush",
+  "downsample",
+  "stutter",
+  "reverse",
+  "ringmod",
+  "distort",
+  "echomelt",
+  "speedwarp",
 ];
 
-const EFFECTS_NEEDING_SAMPLERATE = new Set(['stutter', 'reverse', 'ringmod', 'echomelt', 'speedwarp']);
+const EFFECTS_NEEDING_SAMPLERATE = new Set([
+  "stutter",
+  "reverse",
+  "ringmod",
+  "echomelt",
+  "speedwarp",
+]);
 
 // Corrupt an audio file using Web Audio API. Returns { blob, type, audioEffect }.
 // Output is always WAV (16-bit PCM) for universal playability.
-export async function audioCorrupt(file, intensity, effect = null, rng = Math.random) {
+export async function audioCorrupt(
+  file,
+  intensity,
+  effect = null,
+  rng = Math.random,
+) {
   if (intensity <= 0) {
-    return { blob: file, type: file.type, audioEffect: 'none' };
+    return { blob: file, type: file.type, audioEffect: "none" };
   }
 
   const ctx = new AudioContext();
@@ -276,22 +295,39 @@ export async function audioCorrupt(file, intensity, effect = null, rng = Math.ra
     ctx.close();
   }
 
-  const chosen = effect || AUDIO_EFFECTS[Math.floor(rng() * AUDIO_EFFECTS.length)];
+  const chosen =
+    effect || AUDIO_EFFECTS[Math.floor(rng() * AUDIO_EFFECTS.length)];
 
   // Apply the chosen effect to every channel identically
   for (const ch of channels) {
     switch (chosen) {
-      case 'bitcrush':   bitcrush(ch, intensity, rng); break;
-      case 'downsample': downsample(ch, intensity, rng); break;
-      case 'stutter':    stutter(ch, sampleRate, intensity, rng); break;
-      case 'reverse':    reverse(ch, sampleRate, intensity, rng); break;
-      case 'ringmod':    ringmod(ch, sampleRate, intensity, rng); break;
-      case 'distort':    distort(ch, intensity, rng); break;
-      case 'echomelt':   echomelt(ch, sampleRate, intensity, rng); break;
-      case 'speedwarp':  speedwarp(ch, sampleRate, intensity, rng); break;
+      case "bitcrush":
+        bitcrush(ch, intensity, rng);
+        break;
+      case "downsample":
+        downsample(ch, intensity, rng);
+        break;
+      case "stutter":
+        stutter(ch, sampleRate, intensity, rng);
+        break;
+      case "reverse":
+        reverse(ch, sampleRate, intensity, rng);
+        break;
+      case "ringmod":
+        ringmod(ch, sampleRate, intensity, rng);
+        break;
+      case "distort":
+        distort(ch, intensity, rng);
+        break;
+      case "echomelt":
+        echomelt(ch, sampleRate, intensity, rng);
+        break;
+      case "speedwarp":
+        speedwarp(ch, sampleRate, intensity, rng);
+        break;
     }
   }
 
   const blob = encodeWAV(channels, sampleRate);
-  return { blob, type: 'audio/wav', audioEffect: chosen };
+  return { blob, type: "audio/wav", audioEffect: chosen };
 }

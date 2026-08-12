@@ -9,16 +9,107 @@
 // ===================================================================
 // 1. ZALGO — demonic combining diacritics
 // ===================================================================
-const ZALGO_UP = ['̍','̎','̄','̅','̿','̑','̆','̐','͒','͗','͑','̇','̈','̊','͂','̓','̈́','͊','͋','͌','̃','̂','̌','͐','̀','́','̋','̏','̒','̔','̽','̉','ͣ','ͤ','ͥ','ͦ','ͧ','ͨ','ͩ','ͪ','ͫ','ͬ','ͭ','ͮ','ͯ','̾','͛','͆','̚'];
-const ZALGO_DOWN = ['̖','̗','̘','̙','̜','̝','̞','̟','̠','̤','̥','̦','̩','̪','̫','̬','̭','̮','̯','̰','̱','̲','̳','̹','̺','̻','̼','ͅ','͇','͈','͉','͍','͎','͓','͔','͕','͖','͙','͚','̣'];
-const ZALGO_MID = ['̕','̛','͘','̡','̢','̧','̨','̴','̵','̶','͏','͡','҉'];
+const ZALGO_UP = [
+  "̍",
+  "̎",
+  "̄",
+  "̅",
+  "̿",
+  "̑",
+  "̆",
+  "̐",
+  "͒",
+  "͗",
+  "͑",
+  "̇",
+  "̈",
+  "̊",
+  "͂",
+  "̓",
+  "̈́",
+  "͊",
+  "͋",
+  "͌",
+  "̃",
+  "̂",
+  "̌",
+  "͐",
+  "̀",
+  "́",
+  "̋",
+  "̏",
+  "̒",
+  "̔",
+  "̽",
+  "̉",
+  "ͣ",
+  "ͤ",
+  "ͥ",
+  "ͦ",
+  "ͧ",
+  "ͨ",
+  "ͩ",
+  "ͪ",
+  "ͫ",
+  "ͬ",
+  "ͭ",
+  "ͮ",
+  "ͯ",
+  "̾",
+  "͛",
+  "͆",
+  "̚",
+];
+const ZALGO_DOWN = [
+  "̖",
+  "̗",
+  "̘",
+  "̙",
+  "̜",
+  "̝",
+  "̞",
+  "̟",
+  "̠",
+  "̤",
+  "̥",
+  "̦",
+  "̩",
+  "̪",
+  "̫",
+  "̬",
+  "̭",
+  "̮",
+  "̯",
+  "̰",
+  "̱",
+  "̲",
+  "̳",
+  "̹",
+  "̺",
+  "̻",
+  "̼",
+  "ͅ",
+  "͇",
+  "͈",
+  "͉",
+  "͍",
+  "͎",
+  "͓",
+  "͔",
+  "͕",
+  "͖",
+  "͙",
+  "͚",
+  "̣",
+];
+const ZALGO_MID = ["̕", "̛", "͘", "̡", "̢", "̧", "̨", "̴", "̵", "̶", "͏", "͡", "҉"];
 
 export function zalgo(text, density, rng = Math.random) {
   if (density <= 0) return text;
-  let out = '';
+  let out = "";
   for (const ch of text) {
     out += ch;
-    if (ch === ' ' || ch === '\n') continue;
+    if (ch === " " || ch === "\n") continue;
     const n = Math.floor(rng() * density * 14);
     for (let i = 0; i < n; i++) {
       const r = rng();
@@ -35,17 +126,17 @@ export function zalgo(text, density, rng = Math.random) {
 export function vaporwave(text, density, rng = Math.random) {
   // Fullwidth offset: U+FF01..U+FF5E maps from ASCII 0x21..0x7E
   // Space stays as regular space (U+3000 ideographic space is option)
-  let out = '';
+  let out = "";
   for (const ch of text) {
     if (rng() < density) {
       const code = ch.charCodeAt(0);
-      if (code >= 0x21 && code <= 0x7E) {
-        out += String.fromCodePoint(code - 0x20 + 0xFF00);
+      if (code >= 0x21 && code <= 0x7e) {
+        out += String.fromCodePoint(code - 0x20 + 0xff00);
         continue;
       }
       // Space → fullwidth space for maximum a e s t h e t i c
       if (code === 0x20) {
-        out += '\u3000';
+        out += "\u3000";
         continue;
       }
     }
@@ -59,7 +150,7 @@ export function vaporwave(text, density, rng = Math.random) {
 // ===================================================================
 export function mock(text, density, rng = Math.random) {
   // Random-walk capitalization: flips case based on density
-  let out = '';
+  let out = "";
   let cap = rng() > 0.5;
   for (const ch of text) {
     if (rng() < density) {
@@ -81,7 +172,7 @@ export function mock(text, density, rng = Math.random) {
 export function scramble(text, density, rng = Math.random) {
   // Fisher-Yates shuffle on the middle of each word (keep first+last)
   const words = text.split(/(\s+)/);
-  let out = '';
+  let out = "";
   for (const w of words) {
     if (w.length < 4 || /^\s+$/.test(w) || rng() > density) {
       out += w;
@@ -94,7 +185,7 @@ export function scramble(text, density, rng = Math.random) {
       const j = Math.floor(rng() * (i + 1));
       [mid[i], mid[j]] = [mid[j], mid[i]];
     }
-    out += chars[0] + mid.join('') + chars[chars.length - 1];
+    out += chars[0] + mid.join("") + chars[chars.length - 1];
   }
   return out;
 }
@@ -102,18 +193,41 @@ export function scramble(text, density, rng = Math.random) {
 // ===================================================================
 // 5. CREEP — glitch artifacts, cursed markers, creeping chaos
 // ===================================================================
-const CREEP_GLYPHS = ['҉', '�', '▯', '░', '▒', '▓', '█', '▌', '▐', '▀', '▄', '■', '□'];
-const CREEP_MARKERS = ['[CORRUPTED]', '[DATA LOST]', '...', '---', '///', '\\\\\\', '???', '!!!'];
+const CREEP_GLYPHS = [
+  "҉",
+  "�",
+  "▯",
+  "░",
+  "▒",
+  "▓",
+  "█",
+  "▌",
+  "▐",
+  "▀",
+  "▄",
+  "■",
+  "□",
+];
+const CREEP_MARKERS = [
+  "[CORRUPTED]",
+  "[DATA LOST]",
+  "...",
+  "---",
+  "///",
+  "\\\\\\",
+  "???",
+  "!!!",
+];
 
 export function creep(text, density, rng = Math.random) {
-  let out = '';
+  let out = "";
   const chars = [...text];
 
   for (let i = 0; i < chars.length; i++) {
     out += chars[i];
 
     // Insert glitch glyphs mid-text
-    if (rng() < density * 0.08 && chars[i] !== '\n') {
+    if (rng() < density * 0.08 && chars[i] !== "\n") {
       out += CREEP_GLYPHS[Math.floor(rng() * CREEP_GLYPHS.length)];
     }
 
@@ -128,14 +242,14 @@ export function creep(text, density, rng = Math.random) {
     }
 
     // Random extra space
-    if (rng() < density * 0.03 && chars[i] === ' ') {
-      out += ' ';
+    if (rng() < density * 0.03 && chars[i] === " ") {
+      out += " ";
     }
   }
 
   // Maybe append a cursed marker at the end
   if (rng() < density * 0.5) {
-    out += '\n' + CREEP_MARKERS[Math.floor(rng() * CREEP_MARKERS.length)];
+    out += "\n" + CREEP_MARKERS[Math.floor(rng() * CREEP_MARKERS.length)];
   }
 
   return out;
@@ -145,12 +259,12 @@ export function creep(text, density, rng = Math.random) {
 // 6. WIDE — W  I  D  E   T  E  X  T
 // ===================================================================
 export function wide(text, density, rng = Math.random) {
-  let out = '';
+  let out = "";
   for (const ch of text) {
     out += ch;
-    if (ch !== '\n' && rng() < density) {
-      out += ' '; // single space
-      if (rng() < density * 0.4) out += ' '; // sometimes double space
+    if (ch !== "\n" && rng() < density) {
+      out += " "; // single space
+      if (rng() < density * 0.4) out += " "; // sometimes double space
     }
   }
   return out;
@@ -162,16 +276,16 @@ export function wide(text, density, rng = Math.random) {
 export function reverse(text, density, rng = Math.random) {
   if (rng() < density) {
     // Reverse entire text
-    return [...text].reverse().join('');
+    return [...text].reverse().join("");
   }
   // Reverse each word individually for a more readable curse
   const words = text.split(/(\s+)/);
-  let out = '';
+  let out = "";
   for (const w of words) {
     if (/^\s+$/.test(w) || rng() > density) {
       out += w;
     } else {
-      out += [...w].reverse().join('');
+      out += [...w].reverse().join("");
     }
   }
   return out;
@@ -181,20 +295,30 @@ export function reverse(text, density, rng = Math.random) {
 // 8. LEET — h4x0r 5p34k
 // ===================================================================
 const LEET_MAP = {
-  'a': '4', 'A': '4',
-  'e': '3', 'E': '3',
-  'i': '1', 'I': '1',
-  'o': '0', 'O': '0',
-  's': '5', 'S': '5',
-  't': '7', 'T': '7',
-  'b': '8', 'B': '8',
-  'g': '9', 'G': '6',
-  'l': '1', 'L': '1',
-  'z': '2', 'Z': '2',
+  a: "4",
+  A: "4",
+  e: "3",
+  E: "3",
+  i: "1",
+  I: "1",
+  o: "0",
+  O: "0",
+  s: "5",
+  S: "5",
+  t: "7",
+  T: "7",
+  b: "8",
+  B: "8",
+  g: "9",
+  G: "6",
+  l: "1",
+  L: "1",
+  z: "2",
+  Z: "2",
 };
 
 export function leet(text, density, rng = Math.random) {
-  let out = '';
+  let out = "";
   for (const ch of text) {
     if (rng() < density && LEET_MAP[ch]) {
       out += LEET_MAP[ch];
@@ -214,7 +338,10 @@ export function cutup(text, density, rng = Math.random) {
   if (sentences.length < 3) return text;
 
   // At low density: shuffle sentences. At high: chop into smaller strips.
-  const chunkCount = Math.max(2, Math.floor(sentences.length * (1 - density * 0.7)));
+  const chunkCount = Math.max(
+    2,
+    Math.floor(sentences.length * (1 - density * 0.7)),
+  );
   const chunks = [];
 
   if (density < 0.35) {
@@ -237,7 +364,7 @@ export function cutup(text, density, rng = Math.random) {
       const words = s.split(/(\s+)/);
       const stripLen = Math.max(1, Math.floor(2 + rng() * 4));
       for (let i = 0; i < words.length; i += stripLen * 2) {
-        chunks.push(words.slice(i, i + stripLen * 2).join(''));
+        chunks.push(words.slice(i, i + stripLen * 2).join(""));
       }
     }
   }
@@ -249,17 +376,17 @@ export function cutup(text, density, rng = Math.random) {
   }
 
   // Reassemble with Burroughs-style "..." separators at cut points
-  let out = '';
+  let out = "";
   for (let i = 0; i < chunks.length; i++) {
     const ch = chunks[i].trim();
     if (!ch) continue;
     // Add Burroughs fold-in marker between some chunks
     if (i > 0 && rng() < density * 0.4) {
-      out += rng() < 0.5 ? '… ' : ' — ';
+      out += rng() < 0.5 ? "… " : " — ";
     } else if (i > 0 && /[.!?]$/.test(chunks[i - 1].trim())) {
-      out += ' ';
+      out += " ";
     } else if (i > 0) {
-      out += ' ';
+      out += " ";
     }
     out += ch;
   }
@@ -270,10 +397,33 @@ export function cutup(text, density, rng = Math.random) {
 // ===================================================================
 // 10. SIGIL — cut-up fragments in ritual/occult geometric patterns
 // ===================================================================
-const SIGIL_MARKS = ['†', '‡', '◈', '⬥', '⧫', '◆', '◇', '○', '●', '◉', '◎', '◬', '⏾', '⛧', '⛤'];
-const BOX_CHARS = { tl: '╔', tr: '╗', bl: '╚', br: '╝', h: '═', v: '║' };
-const DARK_BOX = { tl: '╒', tr: '╕', bl: '╘', br: '╛', h: '═', v: '│' };
-const RUNE_HEADER = ['V O I D', 'S I G I L', 'R I T U A L', 'C H A N N E L', 'C U R S E', 'W R E C K'];
+const SIGIL_MARKS = [
+  "†",
+  "‡",
+  "◈",
+  "⬥",
+  "⧫",
+  "◆",
+  "◇",
+  "○",
+  "●",
+  "◉",
+  "◎",
+  "◬",
+  "⏾",
+  "⛧",
+  "⛤",
+];
+const BOX_CHARS = { tl: "╔", tr: "╗", bl: "╚", br: "╝", h: "═", v: "║" };
+const DARK_BOX = { tl: "╒", tr: "╕", bl: "╘", br: "╛", h: "═", v: "│" };
+const RUNE_HEADER = [
+  "V O I D",
+  "S I G I L",
+  "R I T U A L",
+  "C H A N N E L",
+  "C U R S E",
+  "W R E C K",
+];
 
 export function sigil(text, density, rng = Math.random) {
   // Stage 1: cut up the text into fragments
@@ -299,7 +449,7 @@ export function sigil(text, density, rng = Math.random) {
       const words = s.split(/\s+/);
       const stripLen = Math.max(1, Math.floor(2 + rng() * 3));
       for (let i = 0; i < words.length; i += stripLen) {
-        const chunk = words.slice(i, i + stripLen).join(' ');
+        const chunk = words.slice(i, i + stripLen).join(" ");
         if (chunk.trim()) fragments.push(chunk.trim());
       }
     }
@@ -332,13 +482,16 @@ function whisperSigil(fragments, maxWidth, density, rng) {
     // Wrap long fragments
     const wrapped = wrapText(f, maxWidth - 6);
     for (const w of wrapped) {
-      const sigilMark = rng() < 0.2 ? ` ${SIGIL_MARKS[Math.floor(rng() * SIGIL_MARKS.length)]} ` : '   ';
+      const sigilMark =
+        rng() < 0.2
+          ? ` ${SIGIL_MARKS[Math.floor(rng() * SIGIL_MARKS.length)]} `
+          : "   ";
       lines.push(sigilMark + center(w, maxWidth - 6) + sigilMark);
     }
   }
 
   lines.push(center(`${mark} ${mark} ${mark}`, maxWidth));
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 // ── Invoked sigil: box-framed diamond arrangement ──────────────────
@@ -348,8 +501,11 @@ function invokedSigil(fragments, maxWidth, density, rng) {
   const mark = SIGIL_MARKS[Math.floor(rng() * SIGIL_MARKS.length)];
 
   // Collect all words
-  const words = fragments.join(' ').split(/\s+/).filter(w => w.length > 0);
-  if (words.length < 3) return fragments.join(' ');
+  const words = fragments
+    .join(" ")
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+  if (words.length < 3) return fragments.join(" ");
 
   // Build diamond shape: N lines, widths go up then down
   const diamondRows = Math.max(3, Math.min(15, Math.floor(maxWidth / 3)));
@@ -368,9 +524,12 @@ function invokedSigil(fragments, maxWidth, density, rng) {
     const padding = Math.floor((contentWidth - rowWidth) / 2);
 
     // Pull words until we fill this row width
-    let line = '';
-    while (wordIdx < words.length && line.length + words[wordIdx].length + 1 <= rowWidth) {
-      line += (line ? ' ' : '') + words[wordIdx];
+    let line = "";
+    while (
+      wordIdx < words.length &&
+      line.length + words[wordIdx].length + 1 <= rowWidth
+    ) {
+      line += (line ? " " : "") + words[wordIdx];
       wordIdx++;
     }
     if (!line && wordIdx < words.length) {
@@ -378,10 +537,15 @@ function invokedSigil(fragments, maxWidth, density, rng) {
       wordIdx++;
     }
 
-    const padded = ' '.repeat(Math.max(0, padding)) + center(line, rowWidth) + ' '.repeat(Math.max(0, contentWidth - rowWidth - padding));
+    const padded =
+      " ".repeat(Math.max(0, padding)) +
+      center(line, rowWidth) +
+      " ".repeat(Math.max(0, contentWidth - rowWidth - padding));
     // Add sigil marks at edges
-    const leftMark = row === 0 || row === diamondRows - 1 ? mark : (rng() < 0.25 ? mark : ' ');
-    const rightMark = row === 0 || row === diamondRows - 1 ? mark : (rng() < 0.25 ? mark : ' ');
+    const leftMark =
+      row === 0 || row === diamondRows - 1 ? mark : rng() < 0.25 ? mark : " ";
+    const rightMark =
+      row === 0 || row === diamondRows - 1 ? mark : rng() < 0.25 ? mark : " ";
     diamondLines.push(`${box.v} ${leftMark}${padded}${rightMark} ${box.v}`);
   }
 
@@ -390,7 +554,7 @@ function invokedSigil(fragments, maxWidth, density, rng) {
   // Bottom border
   lines.push(`${box.bl}${box.h.repeat(maxWidth - 2)}${box.br}`);
 
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 // ── Full ritual: black metal sigil with rune header ────────────────
@@ -403,7 +567,9 @@ function fullRitual(fragments, maxWidth, density, rng) {
   // Rune header with sigil marks
   const headerLine = `${mark} ${spaced(header, 2)} ${mark}`;
   lines.push(center(headerLine, maxWidth));
-  lines.push(center(`${mark} `.repeat(Math.floor(maxWidth / 6)).trim(), maxWidth));
+  lines.push(
+    center(`${mark} `.repeat(Math.floor(maxWidth / 6)).trim(), maxWidth),
+  );
 
   // Top border
   lines.push(`${box.tl}${box.h.repeat(maxWidth - 2)}${box.tr}`);
@@ -411,7 +577,10 @@ function fullRitual(fragments, maxWidth, density, rng) {
   // Split fragments into two interleaved streams
   const leftWords = [];
   const rightWords = [];
-  const allWords = fragments.join(' ').split(/\s+/).filter(w => w.length > 0);
+  const allWords = fragments
+    .join(" ")
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
 
   for (let i = 0; i < allWords.length; i++) {
     if (rng() < 0.5) leftWords.push(allWords[i]);
@@ -420,25 +589,37 @@ function fullRitual(fragments, maxWidth, density, rng) {
 
   // Interleave streams in ritual columns
   const colWidth = Math.floor((maxWidth - 7) / 2);
-  const numRows = Math.min(28, Math.max(leftWords.length, rightWords.length) + 2);
-  let li = 0, ri = 0;
+  const numRows = Math.min(
+    28,
+    Math.max(leftWords.length, rightWords.length) + 2,
+  );
+  let li = 0,
+    ri = 0;
 
   for (let row = 0; row < numRows; row++) {
-    let left = '', right = '';
+    let left = "",
+      right = "";
 
     // Accumulate words for left column
-    while (li < leftWords.length && left.length + leftWords[li].length + 1 <= colWidth) {
-      left += (left ? ' ' : '') + leftWords[li];
+    while (
+      li < leftWords.length &&
+      left.length + leftWords[li].length + 1 <= colWidth
+    ) {
+      left += (left ? " " : "") + leftWords[li];
       li++;
     }
     // Accumulate words for right column
-    while (ri < rightWords.length && right.length + rightWords[ri].length + 1 <= colWidth) {
-      right += (right ? ' ' : '') + rightWords[ri];
+    while (
+      ri < rightWords.length &&
+      right.length + rightWords[ri].length + 1 <= colWidth
+    ) {
+      right += (right ? " " : "") + rightWords[ri];
       ri++;
     }
 
     // Random sigil marks in the gutter
-    const gutterMark = rng() < 0.3 ? SIGIL_MARKS[Math.floor(rng() * SIGIL_MARKS.length)] : '│';
+    const gutterMark =
+      rng() < 0.3 ? SIGIL_MARKS[Math.floor(rng() * SIGIL_MARKS.length)] : "│";
     const gutter = ` ${gutterMark} `;
 
     const leftPadded = left.padEnd(colWidth);
@@ -458,9 +639,11 @@ function fullRitual(fragments, maxWidth, density, rng) {
   lines.push(`${box.bl}${box.h.repeat(maxWidth - 2)}${box.br}`);
 
   // Closing sigil marks
-  lines.push(center(`${mark} `.repeat(Math.floor(maxWidth / 6)).trim(), maxWidth));
+  lines.push(
+    center(`${mark} `.repeat(Math.floor(maxWidth / 6)).trim(), maxWidth),
+  );
 
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────
@@ -469,7 +652,7 @@ function center(s, width) {
   if (str.length >= width) return str.slice(0, width);
   const pad = width - str.length;
   const left = Math.floor(pad / 2);
-  return ' '.repeat(left) + str + ' '.repeat(pad - left);
+  return " ".repeat(left) + str + " ".repeat(pad - left);
 }
 
 function wrapText(text, width) {
@@ -477,7 +660,7 @@ function wrapText(text, width) {
   const lines = [];
   let remaining = text;
   while (remaining.length > width) {
-    let breakAt = remaining.lastIndexOf(' ', width);
+    let breakAt = remaining.lastIndexOf(" ", width);
     if (breakAt < 0 || breakAt > width) breakAt = width;
     lines.push(remaining.slice(0, breakAt).trim());
     remaining = remaining.slice(breakAt).trim();
@@ -487,26 +670,69 @@ function wrapText(text, width) {
 }
 
 function spaced(s, n) {
-  return [...s].join(' '.repeat(n));
+  return [...s].join(" ".repeat(n));
 }
 
 // ===================================================================
 // 11. MATRIX — green-screen terminal substitution
 // ===================================================================
-const MATRIX_CHARS = ['0','1','|','/','\\','-','_','[',']','{','}','(',')','=','+','#','*','&','%','$','@','!',';',':','<','>'];
-const MATRIX_JAPANESE = ['日','本','語','漢','字','電','気','回','路','零','壱','弐','参','式','術']; // optional
+const MATRIX_CHARS = [
+  "0",
+  "1",
+  "|",
+  "/",
+  "\\",
+  "-",
+  "_",
+  "[",
+  "]",
+  "{",
+  "}",
+  "(",
+  ")",
+  "=",
+  "+",
+  "#",
+  "*",
+  "&",
+  "%",
+  "$",
+  "@",
+  "!",
+  ";",
+  ":",
+  "<",
+  ">",
+];
+const MATRIX_JAPANESE = [
+  "日",
+  "本",
+  "語",
+  "漢",
+  "字",
+  "電",
+  "気",
+  "回",
+  "路",
+  "零",
+  "壱",
+  "弐",
+  "参",
+  "式",
+  "術",
+]; // optional
 
 export function matrix(text, density, rng = Math.random) {
-  let out = '';
+  let out = "";
   const chars = [...text];
 
   for (let i = 0; i < chars.length; i++) {
-    if (chars[i] === '\n') {
-      out += '\n';
+    if (chars[i] === "\n") {
+      out += "\n";
       continue;
     }
-    if (chars[i] === ' ') {
-      out += rng() < density * 0.3 ? '_' : ' ';
+    if (chars[i] === " ") {
+      out += rng() < density * 0.3 ? "_" : " ";
       continue;
     }
 
@@ -525,13 +751,13 @@ export function matrix(text, density, rng = Math.random) {
 
   // At high density: intersperse vertical-feel newlines
   if (density > 0.6) {
-    const lines = out.split('\n');
+    const lines = out.split("\n");
     const vertLines = [];
     for (const line of lines) {
       if (line.trim() && rng() < 0.4) {
         // Insert a matrix-style "rain" line between text
         const rainLen = Math.floor(3 + rng() * 8);
-        let rain = '';
+        let rain = "";
         for (let r = 0; r < rainLen; r++) {
           rain += MATRIX_CHARS[Math.floor(rng() * MATRIX_CHARS.length)];
         }
@@ -539,7 +765,7 @@ export function matrix(text, density, rng = Math.random) {
       }
       vertLines.push(line);
     }
-    out = vertLines.join('\n');
+    out = vertLines.join("\n");
   }
 
   return out;
@@ -548,8 +774,45 @@ export function matrix(text, density, rng = Math.random) {
 // ===================================================================
 // 12. DRIP — characters melting into block/pipe glyphs
 // ===================================================================
-const DRIP_CHARS = ['▼','▾','▿','╱','╲','╳','¦','┊','┋','│','╵','╷','╶','╴','▁','▂','▃','▄','▅','▆','▇'];
-const DRIP_SAFE  = ['|','_','-','=','~','^','v','V','\\','/','\'','.',':','·'];
+const DRIP_CHARS = [
+  "▼",
+  "▾",
+  "▿",
+  "╱",
+  "╲",
+  "╳",
+  "¦",
+  "┊",
+  "┋",
+  "│",
+  "╵",
+  "╷",
+  "╶",
+  "╴",
+  "▁",
+  "▂",
+  "▃",
+  "▄",
+  "▅",
+  "▆",
+  "▇",
+];
+const DRIP_SAFE = [
+  "|",
+  "_",
+  "-",
+  "=",
+  "~",
+  "^",
+  "v",
+  "V",
+  "\\",
+  "/",
+  "'",
+  ".",
+  ":",
+  "·",
+];
 
 export function drip(text, density, rng = Math.random) {
   const chars = [...text];
@@ -570,13 +833,13 @@ export function drip(text, density, rng = Math.random) {
     // Cascade a melt from this source position downward (forward in text)
     for (let c = 0; c < cascadeLen && src + c < len; c++) {
       const pos = src + c;
-      if (chars[pos] === '\n') break; // don't cross line boundaries
+      if (chars[pos] === "\n") break; // don't cross line boundaries
       if (pos === src) {
         // Source: heavy melt — block character
         output[pos] = DRIP_CHARS[Math.floor(rng() * DRIP_CHARS.length)];
       } else {
         // Cascade: get lighter as we go down
-        const fade = 1 - (c / cascadeLen);
+        const fade = 1 - c / cascadeLen;
         if (rng() < density * fade) {
           // Use lighter melt chars (pipe/dot-like) further from source
           const lightChars = DRIP_CHARS.slice(5); // ╱╲╳¦┊┋│ etc
@@ -588,12 +851,18 @@ export function drip(text, density, rng = Math.random) {
 
   // Also sprinkle random isolated drip marks
   for (let i = 0; i < len; i++) {
-    if (output[i] === chars[i] && chars[i] !== '\n' && chars[i] !== ' ' && rng() < density * 0.08) {
-      output[i] = DRIP_CHARS[Math.floor(rng() * Math.min(5, DRIP_CHARS.length))];
+    if (
+      output[i] === chars[i] &&
+      chars[i] !== "\n" &&
+      chars[i] !== " " &&
+      rng() < density * 0.08
+    ) {
+      output[i] =
+        DRIP_CHARS[Math.floor(rng() * Math.min(5, DRIP_CHARS.length))];
     }
   }
 
-  return output.join('');
+  return output.join("");
 }
 
 // ===================================================================
@@ -602,20 +871,32 @@ export function drip(text, density, rng = Math.random) {
 let _unicodeCache = null;
 export function canRenderUnicode() {
   if (_unicodeCache !== null) return _unicodeCache;
-  if (typeof document === 'undefined') { _unicodeCache = false; return false; }
+  if (typeof document === "undefined") {
+    _unicodeCache = false;
+    return false;
+  }
   try {
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    if (!ctx) { _unicodeCache = false; return false; }
-    ctx.font = '16px sans-serif';
-    ctx.fillText('▓', 0, 16);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      _unicodeCache = false;
+      return false;
+    }
+    ctx.font = "16px sans-serif";
+    ctx.fillText("▓", 0, 16);
     const imageData = ctx.getImageData(0, 0, 16, 16);
     for (let i = 3; i < imageData.data.length; i += 4) {
-      if (imageData.data[i] > 0) { _unicodeCache = true; return true; }
+      if (imageData.data[i] > 0) {
+        _unicodeCache = true;
+        return true;
+      }
     }
     _unicodeCache = false;
     return false;
-  } catch { _unicodeCache = false; return false; }
+  } catch {
+    _unicodeCache = false;
+    return false;
+  }
 }
 
 // ===================================================================
@@ -623,34 +904,47 @@ export function canRenderUnicode() {
 // ===================================================================
 
 export const TEXT_EFFECTS = [
-  'zalgo',
-  'vaporwave',
-  'mock',
-  'scramble',
-  'creep',
-  'wide',
-  'reverse',
-  'leet',
-  'cutup',
-  'sigil',
-  'matrix',
-  'drip',
+  "zalgo",
+  "vaporwave",
+  "mock",
+  "scramble",
+  "creep",
+  "wide",
+  "reverse",
+  "leet",
+  "cutup",
+  "sigil",
+  "matrix",
+  "drip",
 ];
 
 export function applyTextEffect(effect, text, density, rng) {
   switch (effect) {
-    case 'zalgo':      return zalgo(text, density, rng);
-    case 'vaporwave':  return vaporwave(text, density, rng);
-    case 'mock':       return mock(text, density, rng);
-    case 'scramble':   return scramble(text, density, rng);
-    case 'creep':      return creep(text, density, rng);
-    case 'wide':       return wide(text, density, rng);
-    case 'reverse':    return reverse(text, density, rng);
-    case 'leet':       return leet(text, density, rng);
-    case 'cutup':      return cutup(text, density, rng);
-    case 'sigil':      return sigil(text, density, rng);
-    case 'matrix':     return matrix(text, density, rng);
-    case 'drip':       return drip(text, density, rng);
-    default:           return text;
+    case "zalgo":
+      return zalgo(text, density, rng);
+    case "vaporwave":
+      return vaporwave(text, density, rng);
+    case "mock":
+      return mock(text, density, rng);
+    case "scramble":
+      return scramble(text, density, rng);
+    case "creep":
+      return creep(text, density, rng);
+    case "wide":
+      return wide(text, density, rng);
+    case "reverse":
+      return reverse(text, density, rng);
+    case "leet":
+      return leet(text, density, rng);
+    case "cutup":
+      return cutup(text, density, rng);
+    case "sigil":
+      return sigil(text, density, rng);
+    case "matrix":
+      return matrix(text, density, rng);
+    case "drip":
+      return drip(text, density, rng);
+    default:
+      return text;
   }
 }

@@ -16,8 +16,8 @@ function blobToImage(blob) {
 }
 
 function canvasToBlob(canvas, type) {
-  return new Promise(resolve => {
-    canvas.toBlob(blob => resolve(blob), type || 'image/png', 0.92);
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), type || "image/png", 0.92);
   });
 }
 
@@ -39,8 +39,8 @@ function channelShift(data, w, h, intensity, rng) {
       const bsrc = (y * w + bx) * 4;
 
       // Keep green channel in place, shift R and B from neighbors
-      data[src]     = shifted[rsrc];     // R from shifted position
-      data[src + 1] = shifted[src + 1];  // G stays
+      data[src] = shifted[rsrc]; // R from shifted position
+      data[src + 1] = shifted[src + 1]; // G stays
       data[src + 2] = shifted[bsrc + 2]; // B from shifted position
       // Alpha unchanged
     }
@@ -69,8 +69,18 @@ function scanlineDup(data, w, h, intensity, rng) {
   for (let y = 0; y < h; y++) {
     if (rng() < intensity * 3) {
       // Pick a source row and smear it across the next N rows
-      const srcY = Math.max(0, Math.min(h - 1, y + (rng() > 0.5 ? -1 : 1) * Math.floor(rng() * maxShift)));
-      const srcRow = new Uint8ClampedArray(data.buffer, srcY * rowBytes, rowBytes);
+      const srcY = Math.max(
+        0,
+        Math.min(
+          h - 1,
+          y + (rng() > 0.5 ? -1 : 1) * Math.floor(rng() * maxShift),
+        ),
+      );
+      const srcRow = new Uint8ClampedArray(
+        data.buffer,
+        srcY * rowBytes,
+        rowBytes,
+      );
       const dstRow = new Uint8ClampedArray(data.buffer, y * rowBytes, rowBytes);
       dstRow.set(srcRow);
     }
@@ -97,19 +107,32 @@ function blockShift(data, w, h, intensity, rng) {
         for (let py = 0; py < blockH; py++) {
           const srcOff = ((by * blockH + py) * w + bx * blockW) * 4;
           const dstOff = py * blockW * 4;
-          blockData.set(new Uint8ClampedArray(data.buffer, srcOff, blockW * 4), dstOff);
+          blockData.set(
+            new Uint8ClampedArray(data.buffer, srcOff, blockW * 4),
+            dstOff,
+          );
         }
 
         // Write back at shifted position with clamping
-        const newBX = Math.max(0, Math.min(cols - 1, bx + Math.round(shiftX / blockW)));
-        const newBY = Math.max(0, Math.min(rows - 1, by + Math.round(shiftY / blockH)));
+        const newBX = Math.max(
+          0,
+          Math.min(cols - 1, bx + Math.round(shiftX / blockW)),
+        );
+        const newBY = Math.max(
+          0,
+          Math.min(rows - 1, by + Math.round(shiftY / blockH)),
+        );
         for (let py = 0; py < blockH; py++) {
           const dstY = newBY * blockH + py;
           if (dstY >= h) break;
           const dstOff = (dstY * w + newBX * blockW) * 4;
           const srcOff = py * blockW * 4;
-          const copyLen = Math.min(blockW * 4, rowBytes - (newBX * blockW * 4));
-          const srcSlice = new Uint8ClampedArray(blockData.buffer, srcOff, copyLen);
+          const copyLen = Math.min(blockW * 4, rowBytes - newBX * blockW * 4);
+          const srcSlice = new Uint8ClampedArray(
+            blockData.buffer,
+            srcOff,
+            copyLen,
+          );
           new Uint8ClampedArray(data.buffer, dstOff, copyLen).set(srcSlice);
         }
       }
@@ -128,14 +151,21 @@ function pixelSort(data, w, h, intensity, rng) {
     const pixels = [];
     for (let x = 0; x < w; x++) {
       const off = rowStart + x * 4;
-      const bright = data[off] * 0.299 + data[off + 1] * 0.587 + data[off + 2] * 0.114;
-      pixels.push({ bright, r: data[off], g: data[off + 1], b: data[off + 2], a: data[off + 3] });
+      const bright =
+        data[off] * 0.299 + data[off + 1] * 0.587 + data[off + 2] * 0.114;
+      pixels.push({
+        bright,
+        r: data[off],
+        g: data[off + 1],
+        b: data[off + 2],
+        a: data[off + 3],
+      });
     }
     pixels.sort((a, b) => a.bright - b.bright);
     // Write back sorted
     for (let x = 0; x < w; x++) {
       const off = rowStart + x * 4;
-      data[off]     = pixels[x].r;
+      data[off] = pixels[x].r;
       data[off + 1] = pixels[x].g;
       data[off + 2] = pixels[x].b;
       data[off + 3] = pixels[x].a;
@@ -149,13 +179,20 @@ function pixelSort(data, w, h, intensity, rng) {
     const pixels = [];
     for (let y = 0; y < h; y++) {
       const off = (y * w + x) * 4;
-      const bright = data[off] * 0.299 + data[off + 1] * 0.587 + data[off + 2] * 0.114;
-      pixels.push({ bright, r: data[off], g: data[off + 1], b: data[off + 2], a: data[off + 3] });
+      const bright =
+        data[off] * 0.299 + data[off + 1] * 0.587 + data[off + 2] * 0.114;
+      pixels.push({
+        bright,
+        r: data[off],
+        g: data[off + 1],
+        b: data[off + 2],
+        a: data[off + 3],
+      });
     }
     pixels.sort((a, b) => a.bright - b.bright);
     for (let y = 0; y < h; y++) {
       const off = (y * w + x) * 4;
-      data[off]     = pixels[y].r;
+      data[off] = pixels[y].r;
       data[off + 1] = pixels[y].g;
       data[off + 2] = pixels[y].b;
       data[off + 3] = pixels[y].a;
@@ -167,19 +204,30 @@ function pixelSort(data, w, h, intensity, rng) {
 // PUBLIC API
 // ===================================================================
 
-export const PIXEL_EFFECTS = ['channelShift', 'scanlineDup', 'blockShift', 'pixelSort'];
+export const PIXEL_EFFECTS = [
+  "channelShift",
+  "scanlineDup",
+  "blockShift",
+  "pixelSort",
+];
 
 // Corrupt an image at the pixel level. Returns { blob, type, effect }.
 // `effect` is the chosen pixel effect name.
-export async function pixelCorrupt(file, intensity, effect = null, rng = Math.random) {
+export async function pixelCorrupt(
+  file,
+  intensity,
+  effect = null,
+  rng = Math.random,
+) {
   if (intensity <= 0) {
-    return { blob: file, type: file.type, effect: 'none' };
+    return { blob: file, type: file.type, effect: "none" };
   }
 
   const img = await blobToImage(file);
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   const maxDim = 2048;
-  let w = img.width, h = img.height;
+  let w = img.width,
+    h = img.height;
   if (w > maxDim || h > maxDim) {
     const scale = maxDim / Math.max(w, h);
     w = Math.round(w * scale);
@@ -187,24 +235,33 @@ export async function pixelCorrupt(file, intensity, effect = null, rng = Math.ra
   }
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext("2d");
   ctx.drawImage(img, 0, 0, w, h);
 
   const imageData = ctx.getImageData(0, 0, w, h);
   const data = imageData.data;
 
   // Pick a random effect if none specified
-  const chosen = effect || PIXEL_EFFECTS[Math.floor(rng() * PIXEL_EFFECTS.length)];
+  const chosen =
+    effect || PIXEL_EFFECTS[Math.floor(rng() * PIXEL_EFFECTS.length)];
 
   switch (chosen) {
-    case 'channelShift': channelShift(data, w, h, intensity, rng); break;
-    case 'scanlineDup':  scanlineDup(data, w, h, intensity, rng); break;
-    case 'blockShift':   blockShift(data, w, h, intensity, rng); break;
-    case 'pixelSort':    pixelSort(data, w, h, intensity, rng); break;
+    case "channelShift":
+      channelShift(data, w, h, intensity, rng);
+      break;
+    case "scanlineDup":
+      scanlineDup(data, w, h, intensity, rng);
+      break;
+    case "blockShift":
+      blockShift(data, w, h, intensity, rng);
+      break;
+    case "pixelSort":
+      pixelSort(data, w, h, intensity, rng);
+      break;
   }
 
   ctx.putImageData(imageData, 0, 0);
   // Export as PNG to preserve pixel-level corruption losslessly
-  const blob = await canvasToBlob(canvas, 'image/png');
-  return { blob, type: 'image/png', pixelEffect: chosen };
+  const blob = await canvasToBlob(canvas, "image/png");
+  return { blob, type: "image/png", pixelEffect: chosen };
 }

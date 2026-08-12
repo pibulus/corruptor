@@ -1,174 +1,376 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>💀 corruptor — engine playground</title>
-<style>
-  :root { --bg:#0d0b14; --fg:#e8e6f0; --acc:#ff2e88; --acc2:#2ee6ff; --card:#16131f; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--fg); }
-  .wrap { max-width:760px; margin:0 auto; padding:32px 20px 80px; }
-  h1 { font-size:34px; margin:0 0 4px; letter-spacing:-1px; }
-  .sub { color:#9a93b5; margin:0 0 28px; }
-  .drop { border:3px dashed #3a3450; border-radius:18px; padding:48px 20px; text-align:center; cursor:pointer; transition:.15s; background:var(--card); }
-  .drop.hot { border-color:var(--acc); background:#1d1526; transform:scale(1.01); }
-  .drop strong { color:var(--acc2); }
-  .controls { margin:24px 0; padding:20px; background:var(--card); border-radius:14px; border:1px solid #2a2438; }
-  label { display:block; font-size:13px; color:#9a93b5; margin-bottom:8px; }
-  input[type=range] {
-    width:100%; accent-color:var(--acc); appearance:none; height:8px;
-    border-radius:4px; background:linear-gradient(to right, #2a2438 0%, var(--acc) 35%, var(--acc2) 70%, #ff2e88 85%, #fff 99%);
-    cursor:pointer;
-  }
-  input[type=range]::-webkit-slider-thumb {
-    appearance:none; width:22px; height:22px; border-radius:6px;
-    background:var(--acc); border:3px solid #2a2438; cursor:pointer;
-    box-shadow:0 0 8px var(--acc); transition:.1s;
-  }
-  input[type=range]::-webkit-slider-thumb:hover { transform:scale(1.15); }
-  input[type=range]::-moz-range-thumb {
-    width:22px; height:22px; border-radius:6px;
-    background:var(--acc); border:3px solid #2a2438; cursor:pointer;
-    box-shadow:0 0 8px var(--acc);
-  }
-  input[type=range]::-moz-range-track { background:transparent; }
-  .row { display:flex; gap:10px; align-items:center; margin-top:16px; flex-wrap:wrap; }
-  button { font:inherit; font-weight:700; border:none; border-radius:10px; padding:12px 18px; cursor:pointer; background:var(--acc); color:#fff; transition:.1s; }
-  button:hover { transform:translateY(-1px); filter:brightness(1.1); }
-  button.ghost { background:#2a2438; color:var(--fg); }
-  button:disabled { opacity:.4; cursor:default; transform:none; }
-  .amt { font-size:28px; font-weight:800; color:var(--acc); min-width:2ch; }
-  .intensity { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:1px; }
-  .result { margin-top:24px; }
-  .result img, .result video { max-width:100%; border-radius:12px; border:1px solid #2a2438; display:block; }
-  .ztext { white-space:pre-wrap; word-break:break-word; background:var(--card); padding:16px; border-radius:12px; line-height:2.2; max-height:340px; overflow:auto; }
-  .meta { font-size:12px; color:#6a6480; margin:10px 0; }
-  .err { color:#ff6b6b; }
-  .files { font-size:12px; color:#9a93b5; margin-top:10px; }
-  .omen { margin-top:16px; padding-top:14px; border-top:1px solid #2a2438; font-size:13px; color:var(--acc2); letter-spacing:.3px; }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <h1>💀 corruptor</h1>
-  <p class="sub">Drag it in. Drag it out <strong style="color:var(--acc)">wrong</strong>.</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>💀 corruptor — engine playground</title>
+    <style>
+      :root {
+        --bg: #0d0b14;
+        --fg: #e8e6f0;
+        --acc: #ff2e88;
+        --acc2: #2ee6ff;
+        --card: #16131f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+      h1 {
+        font-size: 34px;
+        margin: 0 0 4px;
+        letter-spacing: -1px;
+      }
+      .sub {
+        color: #9a93b5;
+        margin: 0 0 28px;
+      }
+      .drop {
+        border: 3px dashed #3a3450;
+        border-radius: 18px;
+        padding: 48px 20px;
+        text-align: center;
+        cursor: pointer;
+        transition: 0.15s;
+        background: var(--card);
+      }
+      .drop.hot {
+        border-color: var(--acc);
+        background: #1d1526;
+        transform: scale(1.01);
+      }
+      .drop strong {
+        color: var(--acc2);
+      }
+      .controls {
+        margin: 24px 0;
+        padding: 20px;
+        background: var(--card);
+        border-radius: 14px;
+        border: 1px solid #2a2438;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        color: #9a93b5;
+        margin-bottom: 8px;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--acc);
+        appearance: none;
+        height: 8px;
+        border-radius: 4px;
+        background: linear-gradient(
+          to right,
+          #2a2438 0%,
+          var(--acc) 35%,
+          var(--acc2) 70%,
+          #ff2e88 85%,
+          #fff 99%
+        );
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: var(--acc);
+        border: 3px solid #2a2438;
+        cursor: pointer;
+        box-shadow: 0 0 8px var(--acc);
+        transition: 0.1s;
+      }
+      input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.15);
+      }
+      input[type="range"]::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: var(--acc);
+        border: 3px solid #2a2438;
+        cursor: pointer;
+        box-shadow: 0 0 8px var(--acc);
+      }
+      input[type="range"]::-moz-range-track {
+        background: transparent;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 16px;
+        flex-wrap: wrap;
+      }
+      button {
+        font: inherit;
+        font-weight: 700;
+        border: none;
+        border-radius: 10px;
+        padding: 12px 18px;
+        cursor: pointer;
+        background: var(--acc);
+        color: #fff;
+        transition: 0.1s;
+      }
+      button:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.1);
+      }
+      button.ghost {
+        background: #2a2438;
+        color: var(--fg);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+        transform: none;
+      }
+      .amt {
+        font-size: 28px;
+        font-weight: 800;
+        color: var(--acc);
+        min-width: 2ch;
+      }
+      .intensity {
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .result {
+        margin-top: 24px;
+      }
+      .result img,
+      .result video {
+        max-width: 100%;
+        border-radius: 12px;
+        border: 1px solid #2a2438;
+        display: block;
+      }
+      .ztext {
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: var(--card);
+        padding: 16px;
+        border-radius: 12px;
+        line-height: 2.2;
+        max-height: 340px;
+        overflow: auto;
+      }
+      .meta {
+        font-size: 12px;
+        color: #6a6480;
+        margin: 10px 0;
+      }
+      .err {
+        color: #ff6b6b;
+      }
+      .files {
+        font-size: 12px;
+        color: #9a93b5;
+        margin-top: 10px;
+      }
+      .omen {
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid #2a2438;
+        font-size: 13px;
+        color: var(--acc2);
+        letter-spacing: 0.3px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>💀 corruptor</h1>
+      <p class="sub">
+        Drag it in. Drag it out
+        <strong style="color: var(--acc)">wrong</strong>.
+      </p>
 
-  <div id="drop" class="drop">
-    <div style="font-size:42px">🫳</div>
-    <div id="dropmsg">Feed me a copy of something. I'll make it worse.</div>
-    <div class="files" id="picked"></div>
-    <input id="file" type="file" hidden />
-  </div>
+      <div id="drop" class="drop">
+        <div style="font-size: 42px">🫳</div>
+        <div id="dropmsg">Feed me a copy of something. I'll make it worse.</div>
+        <div class="files" id="picked"></div>
+        <input id="file" type="file" hidden />
+      </div>
 
-  <div class="controls">
-    <label>chaos — gentle wonk ←——→ total annihilation</label>
-    <input id="slider" type="range" min="0" max="99" value="35" />
-    <div class="row">
-      <span class="amt" id="amtVal">35</span>
-      <span class="intensity" id="intVal">whisper</span>
-      <span style="flex:1"></span>
-      <button id="reroll" disabled>🎲 consult the void</button>
-      <button id="dl" class="ghost" disabled>💾 keep the cursed one</button>
+      <div class="controls">
+        <label>chaos — gentle wonk ←——→ total annihilation</label>
+        <input id="slider" type="range" min="0" max="99" value="35" />
+        <div class="row">
+          <span class="amt" id="amtVal">35</span>
+          <span class="intensity" id="intVal">whisper</span>
+          <span style="flex: 1"></span>
+          <button id="reroll" disabled>🎲 consult the void</button>
+          <button id="dl" class="ghost" disabled>💾 keep the cursed one</button>
+        </div>
+        <div class="omen" id="omen">🔮 drop a file to read the sky</div>
+      </div>
+
+      <div id="result" class="result"></div>
     </div>
-    <div class="omen" id="omen">🔮 drop a file to read the sky</div>
-  </div>
 
-  <div id="result" class="result"></div>
-</div>
+    <script type="module">
+      import { corrupt, sliderToIntensity } from "./corruptService.js";
+      import { omen } from "./entropy.js";
 
-<script type="module">
-import { corrupt, sliderToIntensity } from './corruptService.js';
-import { omen } from './entropy.js';
+      const $ = (s) => document.querySelector(s);
+      const drop = $("#drop"),
+        fileInput = $("#file"),
+        slider = $("#slider");
+      const amtVal = $("#amtVal"),
+        intVal = $("#intVal"),
+        result = $("#result");
+      const reroll = $("#reroll"),
+        dl = $("#dl"),
+        picked = $("#picked"),
+        omenEl = $("#omen");
 
-const $ = s => document.querySelector(s);
-const drop = $('#drop'), fileInput = $('#file'), slider = $('#slider');
-const amtVal = $('#amtVal'), intVal = $('#intVal'), result = $('#result');
-const reroll = $('#reroll'), dl = $('#dl'), picked = $('#picked'), omenEl = $('#omen');
+      let currentFile = null;
+      let lastResult = null;
+      let lastURL = null;
+      let roll = 0;
 
-let currentFile = null;
-let lastResult = null;
-let lastURL = null;
-let roll = 0;
+      function intensityTier(a) {
+        if (a <= 15) return { tier: "whisper", color: "#6a6480" };
+        if (a <= 35) return { tier: "stirring", color: "#a68cc4" };
+        if (a <= 55) return { tier: "howling", color: "#e04e8c" };
+        if (a <= 75) return { tier: "ritual", color: "#ff2e88" };
+        return { tier: "void", color: "#ff6b6b" };
+      }
 
-function intensityTier(a) {
-  if (a <= 15) return { tier: 'whisper', color: '#6a6480' };
-  if (a <= 35) return { tier: 'stirring', color: '#a68cc4' };
-  if (a <= 55) return { tier: 'howling', color: '#e04e8c' };
-  if (a <= 75) return { tier: 'ritual', color: '#ff2e88' };
-  return { tier: 'void', color: '#ff6b6b' };
-}
+      function showIntensity() {
+        const a = +slider.value;
+        const t = intensityTier(a);
+        amtVal.textContent = a;
+        intVal.textContent = t.tier;
+        intVal.style.color = t.color;
+        slider.style.accentColor = t.color;
+      }
+      showIntensity();
+      slider.addEventListener("input", () => {
+        showIntensity();
+        roll = 0;
+        if (currentFile) run();
+      });
 
-function showIntensity() {
-  const a = +slider.value;
-  const t = intensityTier(a);
-  amtVal.textContent = a;
-  intVal.textContent = t.tier;
-  intVal.style.color = t.color;
-  slider.style.accentColor = t.color;
-}
-showIntensity();
-slider.addEventListener('input', () => { showIntensity(); roll = 0; if (currentFile) run(); });
+      // drag + drop
+      const dropmsg = $("#dropmsg");
+      const DROP_IDLE = "Feed me a copy of something. I'll make it worse.";
+      ["dragenter", "dragover"].forEach((e) =>
+        drop.addEventListener(e, (ev) => {
+          ev.preventDefault();
+          drop.classList.add("hot");
+          dropmsg.textContent = "Yesss. Let go.";
+        }),
+      );
+      ["dragleave", "drop"].forEach((e) =>
+        drop.addEventListener(e, (ev) => {
+          ev.preventDefault();
+          drop.classList.remove("hot");
+          dropmsg.textContent = DROP_IDLE;
+        }),
+      );
+      drop.addEventListener("drop", (ev) => {
+        const f = ev.dataTransfer.files[0];
+        if (f) loadFile(f);
+      });
+      drop.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files[0]) loadFile(fileInput.files[0]);
+      });
 
-// drag + drop
-const dropmsg = $('#dropmsg');
-const DROP_IDLE = "Feed me a copy of something. I'll make it worse.";
-['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('hot'); dropmsg.textContent = 'Yesss. Let go.'; }));
-['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('hot'); dropmsg.textContent = DROP_IDLE; }));
-drop.addEventListener('drop', ev => { const f = ev.dataTransfer.files[0]; if (f) loadFile(f); });
-drop.addEventListener('click', () => fileInput.click());
-fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+      function loadFile(f) {
+        currentFile = f;
+        picked.textContent = `${f.name} · ${f.type || "unknown"} · ${(f.size / 1024).toFixed(1)}kb`;
+        reroll.disabled = false;
+        run();
+      }
 
-function loadFile(f) {
-  currentFile = f;
-  picked.textContent = `${f.name} · ${f.type || 'unknown'} · ${(f.size/1024).toFixed(1)}kb`;
-  reroll.disabled = false;
-  run();
-}
+      async function run() {
+        if (!currentFile) return;
+        result.innerHTML = '<div class="meta">consulting the cosmos…</div>';
+        const {
+          results: [res],
+          reading,
+        } = await corrupt([currentFile], { amount: +slider.value, roll });
+        lastResult = res;
+        dl.disabled = false;
+        const flair =
+          res.engine === "text"
+            ? `📝 ${res.textEffect}`
+            : res.engine === "pixel"
+              ? `🎨 ${res.pixelEffect}`
+              : res.engine === "audio"
+                ? `🔊 ${res.audioEffect}`
+                : `🎲 ${res.strategy || "byte"}`;
+        omenEl.textContent = "🔮 " + omen(reading) + " · " + flair;
+        render(res);
+      }
 
-  async function run() {
-  if (!currentFile) return;
-  result.innerHTML = '<div class="meta">consulting the cosmos…</div>';
-  const { results: [res], reading } = await corrupt([currentFile], { amount: +slider.value, roll });
-  lastResult = res;
-  dl.disabled = false;
-  const flair = res.engine === 'text'   ? `📝 ${res.textEffect}` :
-                  res.engine === 'pixel'  ? `🎨 ${res.pixelEffect}` :
-                  res.engine === 'audio'  ? `🔊 ${res.audioEffect}` :
-                  `🎲 ${res.strategy || 'byte'}`;
-  omenEl.textContent = '🔮 ' + omen(reading) + ' · ' + flair;
-  render(res);
-}
+      function render(res) {
+        if (lastURL) {
+          URL.revokeObjectURL(lastURL);
+          lastURL = null;
+        }
+        const engineTag =
+          res.engine === "text"
+            ? `text·${res.textEffect}`
+            : res.engine === "pixel"
+              ? `pixel·${res.pixelEffect}`
+              : res.engine === "audio"
+                ? `audio·${res.audioEffect}`
+                : res.engine === "byte"
+                  ? `byte·${res.strategy}`
+                  : "";
+        let html = `<div class="meta">${res.kind} → <strong>${res.name}</strong> · <span style="color:var(--acc2)">${engineTag}</span>${res.error ? ` <span class="err">(${res.error})</span>` : ""}</div>`;
+        if (res.kind === "text") {
+          const safe = res.text.replace(/</g, "&lt;");
+          result.innerHTML = html + `<div class="ztext">${safe}</div>`;
+          return;
+        }
+        lastURL = URL.createObjectURL(res.blob);
+        if (res.kind === "image")
+          html += `<img src="${lastURL}" alt="cursed" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'err',textContent:'☠ too cursed to open. that can be the point. (consult the void again for a survivor)'}))" />`;
+        else if (res.kind === "video")
+          html += `<video src="${lastURL}" controls autoplay muted loop playsinline></video>`;
+        else if (res.kind === "audio")
+          html += `<audio src="${lastURL}" controls style="width:100%;margin-top:12px"></audio>`;
+        else
+          html += `<div class="meta">binary blob ready — hit save and open it in something brave.</div>`;
+        result.innerHTML = html;
+      }
 
-function render(res) {
-  if (lastURL) { URL.revokeObjectURL(lastURL); lastURL = null; }
-  const engineTag = res.engine === 'text'  ? `text·${res.textEffect}` :
-                     res.engine === 'pixel' ? `pixel·${res.pixelEffect}` :
-                     res.engine === 'audio' ? `audio·${res.audioEffect}` :
-                     res.engine === 'byte'  ? `byte·${res.strategy}` : '';
-  let html = `<div class="meta">${res.kind} → <strong>${res.name}</strong> · <span style="color:var(--acc2)">${engineTag}</span>${res.error ? ` <span class="err">(${res.error})</span>` : ''}</div>`;
-  if (res.kind === 'text') {
-    const safe = res.text.replace(/</g,'&lt;');
-    result.innerHTML = html + `<div class="ztext">${safe}</div>`;
-    return;
-  }
-  lastURL = URL.createObjectURL(res.blob);
-  if (res.kind === 'image') html += `<img src="${lastURL}" alt="cursed" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'err',textContent:'☠ too cursed to open. that can be the point. (consult the void again for a survivor)'}))" />`;
-  else if (res.kind === 'video') html += `<video src="${lastURL}" controls autoplay muted loop playsinline></video>`;
-  else if (res.kind === 'audio') html += `<audio src="${lastURL}" controls style="width:100%;margin-top:12px"></audio>`;
-  else html += `<div class="meta">binary blob ready — hit save and open it in something brave.</div>`;
-  result.innerHTML = html;
-}
-
-reroll.addEventListener('click', () => { roll++; run(); });
-dl.addEventListener('click', () => {
-  if (!lastResult) return;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(lastResult.blob);
-  a.download = lastResult.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
-</script>
-</body>
+      reroll.addEventListener("click", () => {
+        roll++;
+        run();
+      });
+      dl.addEventListener("click", () => {
+        if (!lastResult) return;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(lastResult.blob);
+        a.download = lastResult.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+    </script>
+  </body>
 </html>
