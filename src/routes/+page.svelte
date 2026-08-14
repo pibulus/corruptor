@@ -2,7 +2,6 @@
   import { notePwaMoment } from "$lib/components/PwaInstallCard.svelte";
   import { Mascot } from "$lib/components/mascot";
   import PageLayout from "$lib/components/layout/PageLayout.svelte";
-  // import FloatingHexagons from "$lib/components/FloatingHexagons.svelte";
   import AnimatedTitle from "$lib/components/AnimatedTitle.svelte";
   import FooterComponent from "$lib/components/FooterComponent.svelte";
   import {
@@ -377,7 +376,6 @@
 </script>
 
 <GlitchTexture />
-<!-- <FloatingHexagons /> -->
 
 <PageLayout>
   <div
