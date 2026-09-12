@@ -37,3 +37,6 @@ _stub_assets/
 # ffmpeg.wasm core — 32MB, copied from @ffmpeg/core dep by `npm run copy:ffmpeg`
 # (runs automatically on dev/build). Reproducible, so not committed.
 static/ffmpeg/
+
+# Generated at build time by scripts/stamp-version.mjs
+static/version.json

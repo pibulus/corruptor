@@ -10,6 +10,7 @@
   "scripts": {
     "copy:ffmpeg": "mkdir -p static/ffmpeg && cp node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.wasm static/ffmpeg/",
     "dev": "npm run copy:ffmpeg && vite dev --port 3007 --host",
+    "prebuild": "node scripts/stamp-version.mjs",
     "build": "npm run copy:ffmpeg && vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
