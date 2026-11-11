@@ -17,16 +17,16 @@ import { EFFECTS } from "./mutations.js";
 
 // per-frame-affordable effects from the shared deck
 const VIDEO_DECK = [
-  "rgbShift",
+  "vhsTracking",
+  "crtScan",
   "chromaticSplit",
-  "pixelDrift",
-  "grain",
-  "posterize",
-  "quantize",
   "scanTear",
+  "sliceCollage",
   "jpegChunky",
   "shimmer",
   "feedbackLoops",
+  "rgbShift",
+  "pixelDrift",
 ];
 
 const MAX_SECONDS = 20;

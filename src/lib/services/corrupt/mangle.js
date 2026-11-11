@@ -128,7 +128,9 @@ function mangleWebP(bytes, intensity) {
   }
 }
 
-// GIF: target Global Color Table directly for stable psychedelic palette glitches
+// GIF: target Global Color Table for electric psychedelic palette shifts
+// (never dull greyscale — rotate hues, neonize, or swap channels so animated
+// GIFs stay alive and punchy).
 function mangleGIF(bytes, intensity) {
   if (bytes.length < 13) return;
   const hasGCT = (bytes[10] & 0x80) !== 0;
@@ -138,28 +140,27 @@ function mangleGIF(bytes, intensity) {
   const start = 13;
   const end = Math.min(start + gctSize, bytes.length);
 
-  for (let i = start; i < end; i += 3) {
+  for (let i = start; i + 2 < end; i += 3) {
     if (RND() < intensity) {
       const r = bytes[i];
       const g = bytes[i + 1];
       const b = bytes[i + 2];
       const roll = RND();
-      if (roll < 0.33) {
-        // Red ➔ Blue, Green ➔ Red, Blue ➔ Green
+      if (roll < 0.38) {
+        // Channel prism rotation
         bytes[i] = b;
         bytes[i + 1] = r;
         bytes[i + 2] = g;
-      } else if (roll < 0.66) {
-        // Invert colors
-        bytes[i] = 255 - r;
-        bytes[i + 1] = 255 - g;
-        bytes[i + 2] = 255 - b;
+      } else if (roll < 0.72) {
+        // Acid / cyberpunk neon punch
+        bytes[i] = Math.min(255, 255 - g);
+        bytes[i + 1] = b;
+        bytes[i + 2] = Math.min(255, 255 - r);
       } else {
-        // Greyscale conversion
-        const avg = (r + g + b) / 3;
-        bytes[i] = avg;
-        bytes[i + 1] = avg;
-        bytes[i + 2] = avg;
+        // Solarized complement
+        bytes[i] = r > 128 ? 255 - r : Math.min(255, r * 2);
+        bytes[i + 1] = g;
+        bytes[i + 2] = b > 128 ? 255 - b : Math.min(255, b * 2);
       }
     }
   }
