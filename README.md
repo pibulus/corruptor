@@ -56,7 +56,7 @@ npm run lint     # prettier + eslint checks (completely clean)
 
 ## Deploy
 
-Self-hosted on a Raspberry Pi via the `pibulus-os` `deploy_app.sh` node-build pattern (systemd service + cloudflared). Target domain: **corruptor.app**.
+Live on **Netlify** at **https://corruptor.app** (`DEPLOY_TARGET=netlify`), with `@sveltejs/adapter-node` retained for self-hosted **CHONK** (`pibulus.local`) deploys. Mascot golden source lives at `~/Projects/active/_shared-modules/mascot/`.
 
 ---
 

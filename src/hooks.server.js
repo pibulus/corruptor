@@ -20,7 +20,7 @@
 // - img-src/media-src allow data: and blob: because that IS the app: files
 //   are read locally, mangled, and re-rendered through canvas and object
 //   URLs. Without blob: here the corrupted output simply doesn't display.
-// - script-src/connect-src also allow fleetcount.pibulus.deno.net: the visit
+// - script-src/connect-src also allow hits.madebypablo.app: the visit
 //   beacon in app.html loads from there and pings back via sendBeacon/fetch
 //   (sendBeacon is governed by connect-src). Same pattern as talktype/ziplist.
 // - connect-src is otherwise 'self': the ffmpeg core and .wasm are deliberately
@@ -30,12 +30,12 @@
 //   here — a link is a navigation, not a connection.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://fleetcount.pibulus.deno.net",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://hits.madebypablo.app",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
-  "connect-src 'self' https://fleetcount.pibulus.deno.net",
+  "connect-src 'self' https://hits.madebypablo.app",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "base-uri 'self'",
