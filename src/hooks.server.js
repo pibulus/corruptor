@@ -1,3 +1,5 @@
+import { checkPerimeter } from "$lib/server/perimeter.js";
+
 // Content-Security-Policy for Corruptor.
 //
 // Added 2026-07-31. Corruptor was serving no document-level CSP at all —
@@ -54,6 +56,10 @@ function applySecurityHeaders(response) {
   if (!response.headers.has("Content-Security-Policy")) {
     response.headers.set("Content-Security-Policy", CSP);
   }
+  response.headers.set(
+    "Strict-Transport-Security",
+    "max-age=31536000; includeSubDomains",
+  );
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("X-Frame-Options", "DENY");
@@ -65,9 +71,17 @@ function applySecurityHeaders(response) {
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
+  const blocked = checkPerimeter(event, applySecurityHeaders);
+  if (blocked) return blocked;
+
   const response = await resolve(event);
 
   applySecurityHeaders(response);
+
+  const pathname = event.url.pathname;
+  if (pathname === "/version.json" || pathname.startsWith("/api/")) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
 
   return response;
 }

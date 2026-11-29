@@ -11,10 +11,8 @@
 # adapter-netlify writes static assets to build/ and the serverless function to
 # .netlify/, so publish is build/.
 #
-# NOTE: deliberately NO [[headers]] block. Nothing here is prerendered, so
-# src/hooks.server.js runs for every response and is the single source of
-# security headers. A second source is how ZipList briefly ended up with two
-# conflicting header definitions and no CSP at all.
+# Keep [[headers]] for /* synced with src/hooks.server.js so static files
+# (/version.json, /robots.txt, etc.) carry the exact same baseline headers.
 #
 # Careful with `rm -rf .netlify` when cleaning builds: that directory holds
 # both the adapter output AND Netlify's own state.json project link. Deleting
@@ -27,9 +25,26 @@
 [build.environment]
   DEPLOY_TARGET = "netlify"
 
+[[redirects]]
+  from = "https://corruptor-netlify.netlify.app/*"
+  to = "https://corruptor.app/:splat"
+  status = 301
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://hits.madebypablo.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://hits.madebypablo.app; worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+    Permissions-Policy = "microphone=(), camera=(), geolocation=(), payment=()"
+
 # The deploy stamp must never be cached, or `fleet-check --deployed` reads a
 # ghost and reports a stale site as current — the exact failure it detects.
 [[headers]]
   for = "/version.json"
   [headers.values]
     Cache-Control = "no-store, max-age=0"
+    X-Robots-Tag = "noindex, nofollow"
