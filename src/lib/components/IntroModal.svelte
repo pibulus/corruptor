@@ -41,15 +41,15 @@
 
     <div class="space-y-3 pt-1">
       <p class="feature">
-        <span aria-hidden="true">🔒</span> <strong>Local-first privacy</strong> — Files never leave your device. The entropic pipeline runs 100% in your browser. No sign-ups, no logging.
+        <strong>Local-first privacy.</strong> Files never leave the device. The entropic pipeline runs 100% in the browser, with no sign-ups and no logging.
       </p>
 
       <p class="feature">
-        <span aria-hidden="true">⚡</span> <strong>Total Annihilation</strong> — Set off organic feedback loops, ordered Bayer dithering, or blocky sorting using the chaos dial.
+        <strong>Total Annihilation.</strong> Trigger organic feedback loops, ordered Bayer dithering, or blocky sorting with the chaos dial.
       </p>
 
       <p class="feature">
-        <span aria-hidden="true">✨</span> <strong>Format Agnostic</strong> — Feed it images, audio, text documents, or binary chunks. Let the glitch do the work.
+        <strong>Format Agnostic.</strong> Feed it images, audio, text documents, or raw binary chunks and let the glitch work.
       </p>
     </div>
 
