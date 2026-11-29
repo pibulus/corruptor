@@ -25,7 +25,7 @@
       ritual happens right here in your browser.
     </p>
 
-    <h4>What it channels:</h4>
+    <h3>What it channels:</h3>
     <ul class="list">
       <li><span>⬩</span> Photos → datamoshed, smeared, cursed</li>
       <li><span>⬩</span> A pile of files → one corrupted bundle</li>
@@ -64,7 +64,7 @@
     padding: 0.85rem;
     border-radius: 12px;
   }
-  h4 {
+  h3 {
     font-weight: 800;
     font-size: 0.9rem;
     color: var(--ds-ink, #1f2937);

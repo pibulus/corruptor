@@ -3,7 +3,7 @@
 
   const dispatch = createEventDispatcher();
   const btn =
-    "footer-nav-button btn btn-ghost btn-sm !h-[44px] !min-h-[44px] min-w-11 px-1.5 py-2 text-xs text-gray-600 shadow-none transition-colors duration-150 focus-visible:ring-0 sm:px-3 sm:text-sm";
+    "footer-nav-button btn btn-ghost btn-sm !h-[44px] !min-h-[44px] min-w-11 px-1.5 py-2 text-xs shadow-none transition-colors duration-150 focus-visible:ring-0 sm:px-3 sm:text-sm";
   let shareStatus = "";
   let timer = null;
 
@@ -59,6 +59,7 @@
 <style>
   .footer-nav-button {
     border-radius: 0.75rem;
+    color: var(--footer-text-color, #b4b4c4);
   }
   .footer-nav-button:hover {
     background-color: rgba(var(--ds-primary-color-rgb, 147, 51, 234), 0.12);

@@ -35,21 +35,21 @@
       </div>
     </div>
 
-    <h1 class="intro-headline">
+    <h2 class="intro-headline">
       Drag it in.<br />It comes out wrong.
-    </h1>
+    </h2>
 
     <div class="space-y-3 pt-1">
       <p class="feature">
-        🔒 <strong>Local-first privacy</strong> — Files never leave your device. The entropic pipeline runs 100% in your browser. No sign-ups, no logging.
+        <span aria-hidden="true">🔒</span> <strong>Local-first privacy</strong> — Files never leave your device. The entropic pipeline runs 100% in your browser. No sign-ups, no logging.
       </p>
 
       <p class="feature">
-        ⚡ <strong>Total Annihilation</strong> — Set off organic feedback loops, ordered Bayer dithering, or blocky sorting using the chaos dial.
+        <span aria-hidden="true">⚡</span> <strong>Total Annihilation</strong> — Set off organic feedback loops, ordered Bayer dithering, or blocky sorting using the chaos dial.
       </p>
 
       <p class="feature">
-        ✨ <strong>Format Agnostic</strong> — Feed it images, audio, text documents, or binary chunks. Let the glitch do the work.
+        <span aria-hidden="true">✨</span> <strong>Format Agnostic</strong> — Feed it images, audio, text documents, or binary chunks. Let the glitch do the work.
       </p>
     </div>
 
@@ -114,7 +114,7 @@
       var(--ds-accent-color, #ff00ff),
       var(--ds-primary-color, #00ffff)
     );
-    color: #fff;
+    color: #0a0a0a;
     font-weight: 900;
     font-size: 0.95rem;
     padding: 0.75rem 1rem;

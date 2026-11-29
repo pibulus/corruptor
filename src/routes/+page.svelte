@@ -639,7 +639,7 @@
           aria-hidden="true"
         ></span>
 
-        <span class="drop-content">
+        <span class="drop-content" aria-live="polite">
           {#if phase === "busy"}
             <span class="drop-text">{busyLabel}</span>
           {:else if phase === "done"}
@@ -656,9 +656,10 @@
           type="button"
           class="quick-pill"
           class:active={showTextPad}
+          aria-expanded={showTextPad}
           on:click={toggleTextPad}
         >
-          ✂️ {showTextPad ? "hide text workbench" : "cut up words"}
+          <span aria-hidden="true">✂️</span> {showTextPad ? "hide text workbench" : "cut up words"}
         </button>
         <span class="quick-hint">⌘V pastes clipboard anywhere</span>
       </div>
@@ -677,7 +678,7 @@
               class="sample-btn"
               on:click={loadAnotherSample}
             >
-              📜 load sample transmission
+              <span aria-hidden="true">📜</span> load sample transmission
             </button>
             <button
               type="button"
@@ -685,7 +686,7 @@
               disabled={!draftText.trim() || phase === "busy"}
               on:click={curseDraftText}
             >
-              ⚡ channel text
+              <span aria-hidden="true">⚡</span> channel text
             </button>
           </div>
         </div>
@@ -699,6 +700,7 @@
                 type="button"
                 class="channel-pill"
                 class:on={channel === ch.id}
+                aria-pressed={channel === ch.id}
                 on:click={() => selectChannel(ch.id)}
               >
                 {ch.label}
@@ -726,7 +728,7 @@
           <button
             class="reroll"
             on:click={reroll}
-            disabled={!lastFiles || phase === "busy"}>🎲 re-curse</button
+            disabled={!lastFiles || phase === "busy"}><span aria-hidden="true">🎲</span> re-curse</button
           >
         </div>
         {#if omenText}
@@ -736,7 +738,7 @@
     </div>
 
     {#if error}
-      <p class="error-box">
+      <p class="error-box" role="alert" aria-live="polite">
         {error}
       </p>
     {/if}
@@ -1484,7 +1486,7 @@
   .quick-hint {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.7rem;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.4);
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.78);
   }
 
   .text-pad {
@@ -1510,8 +1512,11 @@
     resize: vertical;
   }
   .text-pad textarea:focus {
-    outline: none;
     border-color: var(--ds-accent-color, #ff00ff);
+  }
+  .text-pad textarea:focus-visible {
+    outline: 2px solid var(--ds-accent-color, #ff00ff);
+    outline-offset: 2px;
   }
 
   .text-pad-actions {
@@ -1598,7 +1603,7 @@
   .chaos-label {
     font-size: 0.76rem;
     letter-spacing: 0.02em;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.5);
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.82);
     font-weight: 600;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
   }
@@ -1880,13 +1885,13 @@
     cursor: pointer;
     list-style: none;
     padding: 0.5rem 0.25rem;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.35);
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.78);
     font-weight: 700;
     user-select: none;
     transition: color 0.15s ease;
   }
   .history summary:hover {
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.65);
+    color: var(--ds-primary-color, #00ffff);
   }
   .history summary::-webkit-details-marker {
     display: none;
@@ -1912,7 +1917,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 0.75rem;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.25);
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.78);
   }
   .h-name {
     overflow: hidden;
@@ -1922,22 +1927,22 @@
   }
   .h-stat {
     flex-shrink: 0;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.35);
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.82);
   }
   .h-pct {
     font-weight: 700;
-    color: rgba(57, 255, 20, 0.85);
+    color: rgba(57, 255, 20, 0.9);
   }
 
   .error-box {
     width: 100%;
     border-radius: 12px;
-    border: 1px solid rgba(255, 80, 80, 0.45);
-    background: rgba(255, 60, 60, 0.12);
+    border: 1px solid rgba(245, 158, 176, 0.55);
+    background: rgba(196, 96, 122, 0.16);
     padding: 0.6rem 1rem;
     font-size: 0.875rem;
     font-weight: 600;
-    color: #ff8080;
+    color: #f59eb0;
   }
 
   .app-chaos-container {

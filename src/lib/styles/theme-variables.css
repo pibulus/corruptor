@@ -16,7 +16,7 @@
   --app-suffix-gradient: linear-gradient(to bottom right, #00ffff, #ff00ff);
 
   /* Footer convergence tokens (default = void, dark → light footer text) */
-  --footer-text-color: rgba(232, 232, 240, 0.6);
+  --footer-text-color: rgba(232, 232, 240, 0.78);
   --footer-border-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.14);
   --footer-bg: rgba(var(--ds-footer-surface-rgb, 10, 10, 10), 0.82);
   --footer-dot-color: var(--ds-accent-color, #ff00ff);
@@ -43,7 +43,7 @@ html[data-theme="void"] {
   --app-suffix-gradient: linear-gradient(to bottom right, #00ffff, #ff00ff);
 
   /* Footer convergence tokens (void = dark → light footer text) */
-  --footer-text-color: rgba(232, 232, 240, 0.6);
+  --footer-text-color: rgba(232, 232, 240, 0.78);
   --footer-border-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.14);
   --footer-bg: rgba(var(--ds-footer-surface-rgb, 10, 10, 10), 0.82);
   --footer-dot-color: var(--ds-accent-color, #ff00ff);
@@ -70,7 +70,7 @@ html[data-theme="acid"] {
   --app-suffix-gradient: linear-gradient(to bottom right, #39ff14, #14b8a6);
 
   /* Footer convergence tokens (acid = dark → light footer text) */
-  --footer-text-color: rgba(201, 255, 212, 0.6);
+  --footer-text-color: rgba(201, 255, 212, 0.78);
   --footer-border-color: rgba(var(--ds-primary-color-rgb, 57, 255, 20), 0.14);
   --footer-bg: rgba(var(--ds-footer-surface-rgb, 5, 10, 5), 0.82);
   --footer-dot-color: var(--ds-accent-color, #14b8a6);
@@ -97,7 +97,7 @@ html[data-theme="static"] {
   --app-suffix-gradient: linear-gradient(to bottom right, #a1a1aa, #d4d4d8);
 
   /* Footer convergence tokens (static = dark → light footer text) */
-  --footer-text-color: rgba(228, 228, 231, 0.6);
+  --footer-text-color: rgba(228, 228, 231, 0.78);
   --footer-border-color: rgba(var(--ds-primary-color-rgb, 161, 161, 170), 0.14);
   --footer-bg: rgba(var(--ds-footer-surface-rgb, 16, 16, 18), 0.82);
   --footer-dot-color: var(--ds-accent-color, #d4d4d8);
@@ -124,7 +124,7 @@ html[data-theme="vapor"] {
   --app-suffix-gradient: linear-gradient(to bottom right, #ff6ad5, #7a5cff);
 
   /* Footer convergence tokens (vapor = dark → light footer text) */
-  --footer-text-color: rgba(255, 230, 247, 0.6);
+  --footer-text-color: rgba(255, 230, 247, 0.78);
   --footer-border-color: rgba(var(--ds-primary-color-rgb, 255, 106, 213), 0.14);
   --footer-bg: rgba(var(--ds-footer-surface-rgb, 20, 9, 30), 0.82);
   --footer-dot-color: var(--ds-accent-color, #7a5cff);

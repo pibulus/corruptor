@@ -321,37 +321,7 @@
 	}
 </script>
 
-<button
-	bind:this={mascotSvg}
-	class="mascot-container theme-{currentTheme} {animationClass}
-      {$mascotState.isRecording ? CSS_CLASSES.RECORDING : ''}
-      {$mascotState.current === ANIMATION_STATES.EASTER_EGG &&
-	$mascotState.specialAnimation === 'spin'
-		? CSS_CLASSES.SPIN
-		: ''}
-      {specialAnimationClass}
-      {$mascotState.current === ANIMATION_STATES.INITIAL ? 'initializing' : ''}
-      {$mascotState.current === ANIMATION_STATES.ASLEEP ? CSS_CLASSES.ASLEEP : ''}
-      {$mascotState.current === ANIMATION_STATES.WAKING_UP ? CSS_CLASSES.WAKING_UP : ''}
-      {!interactive ? 'mascot-non-clickable' : ''}"
-	style="width: {width}; height: {height}; opacity: {opacity}; transform: scale({scale}); {personalityStyle}"
-	data-mascot-mood={personalityMood}
-	on:click={() => {
-		if (interactive) {
-			handleClick();
-			handleUserInteraction();
-		}
-	}}
-	on:keydown={(e) => {
-		if (interactive && (e.key === 'Enter' || e.key === ' ')) {
-			e.preventDefault();
-			handleClick();
-		}
-	}}
-	aria-label={mascotLabel}
-	aria-disabled={!interactive}
-	tabindex={interactive ? '0' : '-1'}
->
+{#snippet mascotArt()}
 	<span class="mascot-float-stage">
 		<svg
 			viewBox="0 0 1024 1024"
@@ -359,6 +329,7 @@
 			xmlns:xlink="http://www.w3.org/1999/xlink"
 			class="mascot-svg theme-{currentTheme} {animationClass}"
 			pointer-events="none"
+			aria-hidden="true"
 			class:visible={fullyReady}
 			class:recording={$mascotState.isRecording}
 			class:spin={$mascotState.current === ANIMATION_STATES.EASTER_EGG &&
@@ -431,7 +402,58 @@
 			<!-- End of mascot-spin-pivot -->
 		</svg>
 	</span>
-</button>
+{/snippet}
+
+{#if interactive}
+	<button
+		type="button"
+		bind:this={mascotSvg}
+		class="mascot-container theme-{currentTheme} {animationClass}
+      {$mascotState.isRecording ? CSS_CLASSES.RECORDING : ''}
+      {$mascotState.current === ANIMATION_STATES.EASTER_EGG &&
+		$mascotState.specialAnimation === 'spin'
+			? CSS_CLASSES.SPIN
+			: ''}
+      {specialAnimationClass}
+      {$mascotState.current === ANIMATION_STATES.INITIAL ? 'initializing' : ''}
+      {$mascotState.current === ANIMATION_STATES.ASLEEP ? CSS_CLASSES.ASLEEP : ''}
+      {$mascotState.current === ANIMATION_STATES.WAKING_UP ? CSS_CLASSES.WAKING_UP : ''}"
+		style="width: {width}; height: {height}; opacity: {opacity}; transform: scale({scale}); {personalityStyle}"
+		data-mascot-mood={personalityMood}
+		on:click={() => {
+			handleClick();
+			handleUserInteraction();
+		}}
+		on:keydown={(e) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				handleClick();
+			}
+		}}
+		aria-label={mascotLabel || ariaLabel || 'Corruptor mascot'}
+	>
+		{@render mascotArt()}
+	</button>
+{:else}
+	<div
+		bind:this={mascotSvg}
+		class="mascot-container mascot-non-clickable theme-{currentTheme} {animationClass}
+      {$mascotState.isRecording ? CSS_CLASSES.RECORDING : ''}
+      {$mascotState.current === ANIMATION_STATES.EASTER_EGG &&
+		$mascotState.specialAnimation === 'spin'
+			? CSS_CLASSES.SPIN
+			: ''}
+      {specialAnimationClass}
+      {$mascotState.current === ANIMATION_STATES.INITIAL ? 'initializing' : ''}
+      {$mascotState.current === ANIMATION_STATES.ASLEEP ? CSS_CLASSES.ASLEEP : ''}
+      {$mascotState.current === ANIMATION_STATES.WAKING_UP ? CSS_CLASSES.WAKING_UP : ''}"
+		style="width: {width}; height: {height}; opacity: {opacity}; transform: scale({scale}); {personalityStyle}"
+		data-mascot-mood={personalityMood}
+		aria-hidden="true"
+	>
+		{@render mascotArt()}
+	</div>
+{/if}
 
 <style>
 	.mascot-container {
@@ -459,19 +481,19 @@
 		transform: translateZ(0);
 	}
 
-	.mascot-container:focus,
-	.mascot-container:active {
-		outline: none !important;
-		outline-offset: 0 !important;
-		box-shadow: none !important;
-		border: none !important;
+	.mascot-container:focus:not(:focus-visible),
+	.mascot-container:active:not(:focus-visible) {
+		outline: none;
+		outline-offset: 0;
+		box-shadow: none;
+		border: none;
 	}
 
 	.mascot-container:focus-visible {
-		outline: 3px solid rgba(245, 158, 11, 0.95) !important;
-		outline-offset: 0.5rem !important;
+		outline: 3px solid var(--ds-primary-color, #00ffff);
+		outline-offset: 0.5rem;
 		border-radius: 999px;
-		box-shadow: 0 0 0 0.35rem rgba(255, 250, 239, 0.95) !important;
+		box-shadow: 0 0 0 0.25rem rgba(10, 10, 10, 0.85);
 	}
 
 	.mascot-non-clickable {

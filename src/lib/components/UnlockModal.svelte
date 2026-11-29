@@ -100,8 +100,8 @@
   .cta {
     width: 100%;
     border-radius: 999px;
-    background: var(--ds-primary-color, #9333ea);
-    color: #fff;
+    background: var(--ds-primary-color, #00ffff);
+    color: #0a0a0a;
     font-weight: 800;
     padding: 0.78rem 1rem;
     transition: filter 0.15s ease;
@@ -124,9 +124,12 @@
     color: #6b6671;
   }
   .code-row input:focus {
-    outline: none;
     border-color: var(--ds-primary-color, #00ffff);
     background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.08);
+  }
+  .code-row input:focus-visible {
+    outline: 2px solid var(--ds-primary-color, #00ffff);
+    outline-offset: 2px;
   }
   .redeem {
     border-radius: 10px;

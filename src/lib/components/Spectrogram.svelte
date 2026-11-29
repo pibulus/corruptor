@@ -142,7 +142,7 @@
   }
   .spectro-hint {
     font-size: 0.72rem;
-    color: rgba(0, 255, 255, 0.6);
+    color: rgba(0, 255, 255, 0.82);
     letter-spacing: 0.02em;
   }
 </style>

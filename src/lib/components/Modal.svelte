@@ -145,7 +145,8 @@
     transform: scale(0.94);
   }
   .x:focus-visible {
-    outline: none;
+    outline: 2px solid var(--ds-primary-color, #00ffff);
+    outline-offset: 2px;
     box-shadow:
       0 0 0 2px var(--ds-bg-2, #0e0e12),
       0 0 0 4px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.7);

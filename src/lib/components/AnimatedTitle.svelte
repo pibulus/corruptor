@@ -29,7 +29,7 @@
         <span
           class="stagger-letter"
           style={`--letter-delay:${getLetterDelay(index)}`}
-          aria-hidden="true">{character}</span
+          aria-hidden="true">{character === " " ? "\u00A0" : character}</span
         >
       {/each}
     </span>
@@ -38,6 +38,7 @@
       <span
         class="app-suffix-container stagger-letter relative"
         style={`--letter-delay:${getLetterDelay(titleCharacters.length)}`}
+        aria-hidden="true"
       >
         <span class="suffix-wrapper">
           <AppSuffix
@@ -55,7 +56,7 @@
 </div>
 
 <p
-  class="slide-in-subtitle mx-auto mb-6 mt-3 max-w-prose cursor-default select-none text-center text-sm font-medium leading-relaxed tracking-normal text-gray-600 sm:mb-7 sm:mt-6 sm:text-lg md:text-xl lg:text-2xl"
+  class="slide-in-subtitle mx-auto mb-6 mt-3 max-w-prose cursor-default select-none text-center text-sm font-medium leading-relaxed tracking-normal sm:mb-7 sm:mt-6 sm:text-lg md:text-xl lg:text-2xl"
 >
   {subtitle}
 </p>
@@ -95,6 +96,7 @@
   }
 
   .slide-in-subtitle {
+    color: var(--footer-text-color, #b4b4c4);
     opacity: 0;
     transform: translateY(10px);
     animation: slideIn 0.8s cubic-bezier(0.19, 1, 0.22, 1) forwards;

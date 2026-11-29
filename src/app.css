@@ -19,6 +19,11 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+:focus-visible {
+  outline: 2px solid var(--ds-primary-color, #00ffff);
+  outline-offset: 2px;
+}
+
 /* Modal scroll-lock — toggled by +page.svelte while any modal is open. */
 body.modal-open {
   overflow: hidden;
