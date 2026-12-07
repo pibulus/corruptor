@@ -392,7 +392,14 @@ async function corruptOne(
  */
 export async function corrupt(
   fileList,
-  { amount = 40, roll = 0, channel = "wild", input = {}, onProgress } = {},
+  {
+    amount = 40,
+    roll = 0,
+    channel = "wild",
+    input = {},
+    options = {},
+    onProgress,
+  } = {},
 ) {
   const files = [...fileList];
   if (files.length === 0) return { results: [], reading: null };
@@ -402,13 +409,18 @@ export async function corrupt(
   const rollSeed = (baseSeed + Math.imul(roll, 0x9e3779b1)) >>> 0;
   setRng(makeRng(rollSeed));
 
-  const chaos = computeChaos(amount, reading.intensityScale);
+  const chaos = computeChaos(
+    amount,
+    reading.intensityScale,
+    options.chaosCurve || "smooth",
+  );
   const intensity =
     sliderToIntensity(amount) * Math.min(1.8, reading.intensityScale);
 
   const richInput = {
     ...input,
     baseSeed,
+    preserveResolution: Boolean(options.preserveResolution),
     voidPull: reading.sources.moon.voidPull,
     decay: reading.sources.battery.decay,
     wh: reading.sources.witchingHour,

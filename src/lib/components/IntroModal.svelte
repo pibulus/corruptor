@@ -21,7 +21,7 @@
   }
 </script>
 
-<Modal bind:this={modal} {open} title="Corruptor" icon="🧠" on:close={() => dispatch("seen")}>
+<Modal bind:this={modal} {open} title="Corruptor" icon="💀" on:close={() => dispatch("seen")}>
   <div class="space-y-4">
     <div class="mb-2 flex justify-center">
       <div class="mascot-wrapper">

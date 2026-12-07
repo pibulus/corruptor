@@ -12,10 +12,10 @@ const MAX_AUDIO_SECONDS = 24;
 const decodedCache = new WeakMap();
 
 export const AUDIO_CHANNELS = [
-  { id: "wild", label: "🌀 wild" },
-  { id: "tape", label: "📼 chewed tape" },
-  { id: "digital", label: "💿 cd skip" },
-  { id: "ghost", label: "👻 ghost radio" },
+  { id: "wild", label: "◎ wild" },
+  { id: "tape", label: "▤ chewed tape" },
+  { id: "digital", label: "◈ cd skip" },
+  { id: "ghost", label: "☾ ghost radio" },
 ];
 
 const CHANNEL_POOLS = {

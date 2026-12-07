@@ -89,9 +89,16 @@ export async function battery() {
  * on new-moon nights and capped noon at 0.66), this keeps the FULL 0..99
  * dial responsive at all hours while still breathing with the sky.
  */
-export function computeChaos(amount, intensityScale = 1.2) {
+const CURVE_EXPONENTS = {
+  smooth: 1.28,
+  linear: 1.0,
+  feral: 0.72,
+};
+
+export function computeChaos(amount, intensityScale = 1.2, curve = "smooth") {
   const t = Math.max(0, Math.min(99, amount)) / 99;
-  const curved = Math.pow(t, 1.18); // extra precision in the subtle/mid sweet spot
+  const exp = CURVE_EXPONENTS[curve] ?? 1.28;
+  const curved = Math.pow(t, exp);
   const base = 0.035 + 0.965 * curved;
   // Subtle ±10% cosmic breath that still converges cleanly at both ends
   const skyBias = Math.max(

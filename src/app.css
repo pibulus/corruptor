@@ -4,6 +4,11 @@
 
 /* Theme vars (--ds-*) live in lib/styles/theme-variables.css */
 
+html {
+  color-scheme: dark;
+  background-color: var(--ds-bg, #0a0a0a);
+}
+
 html,
 body {
   height: 100%;
@@ -12,11 +17,50 @@ body {
 body {
   margin: 0;
   font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
-  color: var(--ds-ink, #2a2233);
-  background: var(--ds-bg, #f3e8ff);
+  color: var(--ds-ink, #e8e8f0);
+  background: var(--ds-bg, #0a0a0a);
   transition: background 0.3s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom dark CRT scrollbars across shell, modals, textareas & previews */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.38)
+    var(--ds-bg-2, #0e0e12);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ds-bg, #0a0a0a);
+  border-left: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.08);
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.42),
+    rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.46)
+  );
+  border-radius: 999px;
+  border: 2px solid var(--ds-bg, #0a0a0a);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.72),
+    rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.78)
+  );
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--ds-bg, #0a0a0a);
 }
 
 :focus-visible {

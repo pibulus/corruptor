@@ -12,13 +12,14 @@ import { mangle, setRng } from "./mangle.js";
 import { forkRng } from "./entropy.js";
 
 const MAX_WORK_DIM = 1500;
+const MAX_HIRES_DIM = 3000;
 
 export const IMAGE_CHANNELS = [
-  { id: "wild", label: "🌀 wild" },
-  { id: "analog", label: "📼 tape / crt" },
-  { id: "print", label: "🖨️ zine / dither" },
-  { id: "melt", label: "🫠 melt / sort" },
-  { id: "databend", label: "⚡ databend" },
+  { id: "wild", label: "◎ wild" },
+  { id: "analog", label: "▤ tape / crt" },
+  { id: "print", label: "▒ zine / dither" },
+  { id: "melt", label: "≈ melt / sort" },
+  { id: "databend", label: "⟁ databend" },
 ];
 
 const CHANNEL_POOLS = {
@@ -1560,8 +1561,9 @@ export async function corruptImage(
   let h = img.naturalHeight || img.height;
   if (!w || !h) throw new Error("empty image");
 
-  if (w > MAX_WORK_DIM || h > MAX_WORK_DIM) {
-    const s = MAX_WORK_DIM / Math.max(w, h);
+  const maxDim = input?.preserveResolution ? MAX_HIRES_DIM : MAX_WORK_DIM;
+  if (w > maxDim || h > maxDim) {
+    const s = maxDim / Math.max(w, h);
     w = Math.max(2, Math.round(w * s));
     h = Math.max(2, Math.round(h * s));
   }

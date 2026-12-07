@@ -26,8 +26,11 @@
   import {
     history,
     recordHistory,
+    updateHistory,
+    loadHistoryItem,
     clearHistory,
   } from "$lib/services/historyService.js";
+  import { options } from "$lib/services/optionsService.js";
   import { tick, onDestroy, onMount } from "svelte";
   import {
     soundDrop,
@@ -80,13 +83,27 @@
 
   /** @type {Array<any>} */
   let results = [];
+  let activeHistoryId = "";
 
   // Seed-locked chaos dial (0..99) + channel selector + cosmic re-roll
   let amount = 38;
   let roll = 0;
   let channel = "wild";
-  let sessionSeed = 0; // keeps recipe locked while dragging the slider!
+  let sessionSeed = 0; // keeps recipe locked while dragging the slider
   let dialTimer = null;
+
+  $: chaosNorm = amount / 99;
+  $: chaosHot = $options.selfGlitch
+    ? Math.max(0, (chaosNorm - 0.32) / 0.68)
+    : 0;
+  $: chaosTier =
+    !$options.selfGlitch || amount < 40
+      ? "calm"
+      : amount < 70
+        ? "warm"
+        : amount < 90
+          ? "wild"
+          : "annihilate";
 
   const METER_CELLS = 12;
   $: meter = (() => {
@@ -100,20 +117,36 @@
   })();
 
   let lastFiles = null;
+  let lastSourceText = "";
   let omenText = "";
 
-  $: activeKind = lastFiles?.[0] ? kindOf(lastFiles[0]) : hero?.kind || "";
-  $: activeChannels = channelsForKind(activeKind);
-
-  // Inline Burroughs / text workbench drawer
-  let showTextPad = false;
+  // Clean Media / Text flip mode
+  /** @type {"media" | "text"} */
+  let deckMode = "media";
   let draftText = "";
   let copiedText = false;
   let copyTimer = null;
 
-  function toggleTextPad() {
-    showTextPad = !showTextPad;
-    if (showTextPad && !draftText.trim()) {
+  $: activeKind =
+    deckMode === "text"
+      ? "text"
+      : lastFiles?.[0]
+        ? kindOf(lastFiles[0])
+        : hero?.kind || "";
+  $: activeChannels = channelsForKind(activeKind);
+
+  // Keep channel valid when activeKind switches
+  $: if (
+    activeChannels.length > 0 &&
+    !activeChannels.some((c) => c.id === channel)
+  ) {
+    channel = "wild";
+  }
+
+  function setDeckMode(mode) {
+    if (deckMode === mode) return;
+    deckMode = mode;
+    if (mode === "text" && !draftText.trim()) {
       draftText = nextTextSample();
     }
   }
@@ -125,6 +158,7 @@
   async function curseDraftText() {
     const trimmed = draftText.trim();
     if (!trimmed) return;
+    lastSourceText = trimmed;
     const file = new File([trimmed], "cutup.txt", { type: "text/plain" });
     await handleFiles([file], {
       x: typeof window !== "undefined" ? window.innerWidth * 0.5 : 400,
@@ -146,7 +180,7 @@
 
   // Hero object URLs (main blob + optional binary byte-vision bitmap)
   $: hero = results[0] || null;
-  $: isBoxArt = Boolean(hero?.text && /[╔╗╚╝║╒╕╘╛]/.test(hero.text));
+  $: isBoxArt = Boolean(hero?.text && /[╔╗╚╝║╒╕╘╛╠╣╬]/.test(hero.text));
   let heroUrl = "";
   let visionUrl = "";
   $: {
@@ -246,12 +280,6 @@
     zining = false;
   }
 
-  function promoteResult(idx) {
-    if (idx <= 0 || idx >= results.length) return;
-    const picked = results[idx];
-    results = [picked, ...results.slice(0, idx), ...results.slice(idx + 1)];
-  }
-
   // Fused drop-zone state: idle | busy | done
   let phase = "idle";
   let cursedEl;
@@ -273,7 +301,7 @@
       } catch {
         /* non-fatal */
       }
-    }, 250);
+    }, 220);
   }
 
   let busyLabel = "channeling…";
@@ -281,6 +309,7 @@
   let determinate = false;
   let toast = "";
   let toastTimer = null;
+  let restoringId = "";
 
   let popping = false;
   let popScale = 1;
@@ -348,7 +377,7 @@
 
   let lastInputContext = {};
 
-  // Fresh drop, pick, or clipboard paste → draw a new cosmic sessionSeed!
+  // Fresh drop, pick, or clipboard paste → draw a new cosmic sessionSeed
   async function handleFiles(fileList, input = {}) {
     const files = [...fileList];
     if (!files.length) return;
@@ -363,7 +392,23 @@
     }
 
     const newKind = kindOf(files[0]);
-    if (newKind !== activeKind) {
+    if (newKind === "text") {
+      deckMode = "text";
+      if (!lastSourceText) {
+        try {
+          lastSourceText = await files[0].text();
+          if (lastSourceText.trim()) draftText = lastSourceText;
+        } catch {
+          /* ignore */
+        }
+      }
+    } else {
+      deckMode = "media";
+      lastSourceText = "";
+    }
+
+    const validNext = channelsForKind(newKind);
+    if (!validNext.some((c) => c.id === channel)) {
       channel = "wild";
     }
 
@@ -374,7 +419,7 @@
     await runCorrupt({ mode: "drop" });
   }
 
-  // Re-roll the void: same file & channel, fresh recipe!
+  // Re-roll the void: same file & channel, fresh recipe
   async function reroll() {
     if (!lastFiles || phase === "busy") return;
     roll += 1;
@@ -406,8 +451,78 @@
   }
 
   /**
+   * Click-to-restore any entry from the Recent (25) drawer.
+   * Restores both the corrupted preview (image/text/audio/video/binary)
+   * AND source state so dialing & re-cursing continue seamlessly.
+   */
+  async function restoreRecent(entry) {
+    if (!entry?.id) {
+      error = "older history entry — drop the file again to re-curse";
+      soundError();
+      return;
+    }
+    if (restoringId) return;
+    restoringId = entry.id;
+    error = "";
+
+    try {
+      const snap = await loadHistoryItem(entry.id);
+      if (!snap) {
+        error = "snapshot expired from local cache — drop file again to re-curse";
+        soundError();
+        restoringId = "";
+        return;
+      }
+
+      results = [snap];
+      activeHistoryId = snap.id;
+      amount = typeof snap.amount === "number" ? snap.amount : amount;
+      channel = snap.channel || "wild";
+      roll = typeof snap.roll === "number" ? snap.roll : 0;
+      sessionSeed = snap.sessionSeed || snap.seed || 0;
+
+      if (snap.kind === "text") {
+        deckMode = "text";
+        const srcText = snap.sourceText || snap.text || "";
+        if (srcText) {
+          draftText = srcText;
+          lastSourceText = srcText;
+          lastFiles = [
+            new File([srcText], snap.sourceName || "cutup.txt", {
+              type: "text/plain",
+            }),
+          ];
+        } else {
+          lastFiles = null;
+        }
+      } else {
+        deckMode = "media";
+        lastSourceText = "";
+        const src = snap.sourceBlob || snap.blob;
+        if (src) {
+          const fname = snap.sourceName || snap.name || "restored";
+          const ftype = src.type || snap.type || "application/octet-stream";
+          lastFiles = [
+            src instanceof File ? src : new File([src], fname, { type: ftype }),
+          ];
+        } else {
+          lastFiles = null;
+        }
+      }
+
+      soundDrop();
+      await tick();
+      scheduleCursedReveal();
+    } catch {
+      error = "couldn't reload that snapshot from local cache";
+      soundError();
+    }
+    restoringId = "";
+  }
+
+  /**
    * Execute corruption pass.
-   * mode: "drop" (prepend to session strip) | "reroll" (prepend so old rolls stay rescues!) | "dial" (in-place tune of hero!)
+   * mode: "drop" | "reroll" | "dial" (in-place tune of hero)
    */
   async function runCorrupt({ mode = "drop" } = {}) {
     const files = lastFiles;
@@ -431,6 +546,7 @@
         amount,
         roll,
         channel,
+        options: $options,
         input: {
           ...lastInputContext,
           baseSeed: sessionSeed || undefined,
@@ -448,34 +564,60 @@
         sessionSeed = reading.baseSeed;
       }
 
-      if (isDial && results.length > 0) {
-        // Replace current hero in-place while dialing so slider feels like a live pedal!
-        results = [...out, ...results.slice(out.length)].slice(0, 10);
+      const metaFor = (r, idx) => ({
+        amount,
+        channel,
+        roll,
+        sessionSeed: sessionSeed || reading?.baseSeed || r.seed || 0,
+        sourceBlob: r.sourceBlob || files[idx] || files[0] || null,
+        sourceName: files[idx]?.name || files[0]?.name || r.name,
+        sourceText: r.kind === "text" ? lastSourceText || draftText : undefined,
+      });
+
+      if (isDial && results.length > 0 && out.length > 0) {
+        const tuned = { ...out[0], historyId: activeHistoryId };
+        results = [tuned];
+        if (activeHistoryId) {
+          updateHistory(activeHistoryId, tuned, metaFor(tuned, 0));
+        }
       } else {
-        // Keep previous rolls in the strip so a favorite roll is never lost!
-        results = [...out, ...results].slice(0, 10);
+        const recorded = out.map((r, idx) => {
+          const hid = recordHistory(r, metaFor(r, idx));
+          return { ...r, historyId: hid };
+        });
+        results = recorded;
+        activeHistoryId = recorded[0]?.historyId || "";
       }
 
       if (!isDial) {
-        for (const r of out) {
-          recordHistory(r);
+        for (let i = 0; i < out.length; i++) {
           mascot?.react(Math.round(amount));
         }
         progress = 1;
-        omenText = reading ? "🔮 " + omen(reading) : "";
+        omenText = reading ? "☾ " + omen(reading) : "";
         const chaos = amount / 99;
         const bigCurse = chaos > 0.82 || (reading?.intensityScale ?? 1) > 2.3;
         const allFailed = out.length > 0 && out.every((r) => r.error);
         setToast(allFailed ? "some files won't break. stubborn." : "cursed ✦");
         if (bigCurse) {
-          flashEgg("🤯", 1600);
+          flashEgg("✦ OVERLOAD ✦", 1600);
           celebrate();
         }
         soundDone(chaos);
         notePwaMoment();
         popMascot(chaos, bigCurse);
+
+        if (
+          mode === "drop" &&
+          $options.autoHear &&
+          out[0]?.kind === "image" &&
+          !out[0].error
+        ) {
+          await tick();
+          hearIt();
+        }
       } else if (reading) {
-        omenText = "🔮 " + omen(reading);
+        omenText = "☾ " + omen(reading);
       }
     } catch (e) {
       error = e.message;
@@ -525,10 +667,20 @@
     const pasted = dt.getData("text/plain");
     if (pasted && pasted.trim()) {
       e.preventDefault();
+      deckMode = "text";
       draftText = pasted;
+      lastSourceText = pasted;
       const f = new File([pasted], "pasted.txt", { type: "text/plain" });
       handleFiles([f]);
     }
+  }
+
+  function kindBadge(kind) {
+    if (kind === "image") return "IMG";
+    if (kind === "text") return "TXT";
+    if (kind === "audio") return "AUD";
+    if (kind === "video") return "VID";
+    return "BIN";
   }
 
   onMount(() => {
@@ -559,12 +711,17 @@
 
 <svelte:window on:paste={onWindowPaste} />
 
-<GlitchTexture />
+<GlitchTexture
+  crtGlow={$options.crtGlow}
+  chaos={chaosNorm}
+  selfGlitch={$options.selfGlitch}
+/>
 
 <PageLayout>
   <div
     class="flex w-full flex-col items-center gap-4 md:gap-5 app-chaos-container"
-    style="--chaos: {amount / 99}"
+    data-chaos-tier={chaosTier}
+    style="--chaos: {chaosNorm.toFixed(3)}; --chaos-hot: {chaosHot.toFixed(3)};"
     role="region"
     aria-label="Drop zone — drag or paste a file or text anywhere to corrupt it"
     on:dragenter={handleDragEnter}
@@ -578,7 +735,7 @@
       class:squeezing
       class:popping
       class:drag-hover={dragOver}
-      style="--pop-scale: {popScale}; --chaos: {amount / 99}"
+      style="--pop-scale: {popScale}; --chaos: {chaosNorm.toFixed(3)}"
     >
       {#if eggQuip}
         <span class="egg-bubble" aria-hidden="true">{eggQuip}</span>
@@ -599,7 +756,7 @@
         theme={$theme}
         {busy}
         ariaLabel={busy
-          ? "Corruptor mascot — corrupting your file"
+          ? "Corruptor mascot — corrupting file"
           : "Corruptor mascot — choose a file to wreck"}
         on:activate={() => {
           if (onMascotPoke()) document.getElementById("file-input")?.click();
@@ -607,69 +764,129 @@
       />
     </div>
 
-    <AnimatedTitle />
+    <div class="title-glitch-wrap">
+      <AnimatedTitle />
+    </div>
 
-    <!-- Unified Control Deck: Drop zone + Text Cut-Up Drawer + Seed-Locked Chaos Dial -->
+    <!-- Unified Control Deck: Media / Text flip + Seed-Locked Chaos Dial -->
     <div
       class="control-deck"
       class:drag-over={dragOver}
       class:drop-busy={phase === "busy"}
       class:drop-done={phase === "done"}
     >
-      <label
-        for="file-input"
-        class="drop-area"
-        style="--progress: {Math.round(progress * 100)}%"
-        on:dragover|preventDefault={() => (dragOver = true)}
-        on:dragleave={() => (dragOver = false)}
-        on:drop={onDrop}
-      >
-        <input
-          id="file-input"
-          type="file"
-          multiple
-          class="sr-only"
-          aria-label="Choose files to wreck"
-          on:change={onPick}
-        />
-
-        <span
-          class="drop-fill"
-          class:indeterminate={phase === "busy" && !determinate}
-          aria-hidden="true"
-        ></span>
-
-        <span class="drop-content" aria-live="polite">
-          {#if phase === "busy"}
-            <span class="drop-text">{busyLabel}</span>
-          {:else if phase === "done"}
-            <span class="drop-text">{toast}</span>
-          {:else}
-            <span class="drop-text">drop or paste anything</span>
-            <span class="drop-sub">images · audio · text · video</span>
-          {/if}
-        </span>
-      </label>
-
-      <div class="quick-strip">
-        <button
-          type="button"
-          class="quick-pill"
-          class:active={showTextPad}
-          aria-expanded={showTextPad}
-          on:click={toggleTextPad}
-        >
-          <span aria-hidden="true">✂️</span> {showTextPad ? "hide text workbench" : "cut up words"}
-        </button>
-        <span class="quick-hint">⌘V pastes clipboard anywhere</span>
+      <div class="deck-head">
+        <div class="mode-flip" role="tablist" aria-label="Input mode">
+          <button
+            type="button"
+            role="tab"
+            class="mode-tab"
+            class:on={deckMode === "media"}
+            aria-selected={deckMode === "media"}
+            on:click={() => setDeckMode("media")}
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <rect
+                x="3"
+                y="4"
+                width="18"
+                height="16"
+                rx="3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              />
+              <circle cx="8.5" cy="9.5" r="1.5" fill="currentColor" />
+              <path
+                d="M21 16l-5-5-4 4-2-2-7 7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>Media</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="mode-tab"
+            class:on={deckMode === "text"}
+            aria-selected={deckMode === "text"}
+            on:click={() => setDeckMode("text")}
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <path
+                d="M4 6h16M4 12h12M4 18h9"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span>Text</span>
+          </button>
+        </div>
+        <span class="quick-hint">⌘V pastes anywhere</span>
       </div>
 
-      {#if showTextPad}
+      <input
+        id="file-input"
+        type="file"
+        multiple
+        class="sr-only"
+        aria-label="Choose files to wreck"
+        on:change={onPick}
+      />
+
+      {#if deckMode === "media"}
+        <label
+          for="file-input"
+          class="drop-area"
+          style="--progress: {Math.round(progress * 100)}%"
+          on:dragover|preventDefault={() => (dragOver = true)}
+          on:dragleave={() => (dragOver = false)}
+          on:drop={onDrop}
+        >
+          <span class="corner tl" aria-hidden="true"></span>
+          <span class="corner tr" aria-hidden="true"></span>
+          <span class="corner bl" aria-hidden="true"></span>
+          <span class="corner br" aria-hidden="true"></span>
+
+          <span
+            class="drop-fill"
+            class:indeterminate={phase === "busy" && !determinate}
+            aria-hidden="true"
+          ></span>
+
+          <span class="drop-content" aria-live="polite">
+            {#if phase === "busy"}
+              <span class="drop-text">{busyLabel}</span>
+            {:else if phase === "done"}
+              <span class="drop-text">{toast}</span>
+            {:else}
+              <span class="drop-text">
+                {dragOver ? "release into the void" : "drop or paste anything"}
+              </span>
+              <span class="drop-formats" aria-label="Supported formats: images, audio, text, video">
+                <span class="fmt-tag">IMAGES</span>
+                <span class="fmt-dot" aria-hidden="true">·</span>
+                <span class="fmt-tag">AUDIO</span>
+                <span class="fmt-dot" aria-hidden="true">·</span>
+                <span class="fmt-tag">TEXT</span>
+                <span class="fmt-dot" aria-hidden="true">·</span>
+                <span class="fmt-tag">VIDEO</span>
+              </span>
+              <span class="drop-cue">click to browse or drop straight on stage</span>
+            {/if}
+          </span>
+        </label>
+      {:else}
         <div class="text-pad">
           <textarea
-            rows="3"
+            rows="4"
             bind:value={draftText}
-            placeholder="Paste prose, lyrics, manifestos, or emails to cut up & haunt…"
+            placeholder="Paste prose, lyrics, manifestos, or transmissions to cut up & haunt…"
             aria-label="Text to corrupt"
           ></textarea>
           <div class="text-pad-actions">
@@ -678,7 +895,7 @@
               class="sample-btn"
               on:click={loadAnotherSample}
             >
-              <span aria-hidden="true">📜</span> load sample transmission
+              load sample transmission
             </button>
             <button
               type="button"
@@ -686,7 +903,13 @@
               disabled={!draftText.trim() || phase === "busy"}
               on:click={curseDraftText}
             >
-              <span aria-hidden="true">⚡</span> channel text
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <path
+                  d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"
+                  fill="currentColor"
+                />
+              </svg>
+              <span>channel text</span>
             </button>
           </div>
         </div>
@@ -709,9 +932,15 @@
           </div>
         {/if}
 
-        <label class="chaos-label" for="chaos">
-          chaos — gentle wonk ↔ total annihilation
-        </label>
+        <div class="chaos-header">
+          <label class="chaos-label" for="chaos">
+            chaos — gentle wonk ↔
+            <span class="chaos-max" class:hot={amount >= 85}
+              >total annihilation</span
+            >
+          </label>
+          <span class="chaos-readout" class:hot={amount >= 85}>{amount}%</span>
+        </div>
         <input
           id="chaos"
           type="range"
@@ -724,16 +953,12 @@
         />
         <div class="chaos-row">
           <span class="chaos-meter" aria-hidden="true">{meter}</span>
-          <span style="flex:1"></span>
-          <button
-            class="reroll"
-            on:click={reroll}
-            disabled={!lastFiles || phase === "busy"}><span aria-hidden="true">🎲</span> re-curse</button
-          >
+          {#if omenText}
+            <p class="omen">{omenText}</p>
+          {:else if $options.chaosCurve !== "smooth"}
+            <span class="curve-badge">{$options.chaosCurve} curve</span>
+          {/if}
         </div>
-        {#if omenText}
-          <p class="omen">{omenText}</p>
-        {/if}
       </div>
     </div>
 
@@ -744,7 +969,7 @@
     {/if}
 
     {#if hero}
-      <!-- THE CURSED ONE — hero stage + intentional gremlin transmutations -->
+      <!-- THE CURSED ONE — hero stage + unified action bar -->
       <div class="cursed w-full" bind:this={cursedEl}>
         <div class="cursed-stage">
           {#if hero.error}
@@ -783,110 +1008,207 @@
                 src={visionUrl}
                 alt="raw byte-vision memory dump"
               />
-              <span class="vision-caption"
-                >👁️ raw byte-vision of {hero.name}</span
-              >
+              <span class="vision-caption">raw byte-vision · {hero.name}</span>
             </div>
           {:else}
             <p class="cursed-fail">
-              📦 cursed binary — too raw to preview. keep it and open it
-              somewhere brave.
+              cursed binary — too raw to preview. keep it and open somewhere
+              brave.
             </p>
           {/if}
         </div>
 
         <div class="cursed-bar">
-          <div class="min-w-0 flex-1">
+          <div class="cursed-id">
             <p class="truncate font-bold cursed-name">{hero.name}</p>
             <p class="cursed-meta">
               {#if hero.error}
                 <span>wouldn't break</span>
               {:else}
-                <span class="text-accent font-bold"
-                  >{hero.note || hero.kind}</span
-                >
+                <span class="cursed-recipe">{hero.note || hero.kind}</span>
                 <span> · {formatBytes(hero.outputSize)}</span>
               {/if}
             </p>
           </div>
 
-          {#if hero.kind === "image" && !hero.error}
-            <button
-              class="reroll-sm"
-              on:click={makeGlitchLoop}
-              disabled={looping}
-              title="turn this cursed still into a looping animated glitch video"
-            >
-              {looping ? "🎞️ looping…" : "🎞️ glitch-loop"}
-            </button>
-            <button
-              class="reroll-sm"
-              on:click={hearIt}
-              disabled={hearing}
-              title="hear this image as sound — its spectrogram paints the picture"
-            >
-              {hearing ? "🔊 …" : "🔊 hear it"}
-            </button>
-          {/if}
+          <div class="cursed-actions" role="group" aria-label="Output actions">
+            {#if hero.kind === "image" && !hero.error}
+              <button
+                type="button"
+                class="action-pill"
+                on:click={makeGlitchLoop}
+                disabled={looping}
+                title="turn this cursed still into a looping animated glitch video"
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <rect
+                    x="3"
+                    y="5"
+                    width="18"
+                    height="14"
+                    rx="2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path d="M10 9l5 3-5 3V9z" fill="currentColor" />
+                </svg>
+                <span>{looping ? "looping…" : "glitch-loop"}</span>
+              </button>
+              <button
+                type="button"
+                class="action-pill"
+                on:click={hearIt}
+                disabled={hearing}
+                title="hear this image as sound — its spectrogram paints the picture"
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <path
+                    d="M4 10v4h4l5 4V6L8 10H4zM17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <span>{hearing ? "sonifying…" : "hear it"}</span>
+              </button>
+            {/if}
 
-          {#if hero.kind === "text" && !hero.error}
-            <button
-              class="reroll-sm"
-              on:click={copyHeroText}
-              title="copy cursed text to clipboard"
-            >
-              {copiedText ? "✓ copied" : "📋 copy"}
-            </button>
-            <button
-              class="reroll-sm"
-              on:click={makeZineCard}
-              disabled={zining}
-              title="press this cut-up onto a shareable punk zine / CRT card"
-            >
-              {zining ? "🖼️ pressing…" : "🖼️ zine card"}
-            </button>
-          {/if}
+            {#if hero.kind === "text" && !hero.error}
+              <button
+                type="button"
+                class="action-pill"
+                on:click={copyHeroText}
+                title="copy cursed text to clipboard"
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <rect
+                    x="9"
+                    y="9"
+                    width="11"
+                    height="11"
+                    rx="2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path
+                    d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                </svg>
+                <span>{copiedText ? "copied" : "copy"}</span>
+              </button>
+              <button
+                type="button"
+                class="action-pill"
+                on:click={makeZineCard}
+                disabled={zining}
+                title="press this cut-up onto a shareable punk zine / CRT card"
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <rect
+                    x="4"
+                    y="3"
+                    width="16"
+                    height="18"
+                    rx="2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path
+                    d="M8 8h8M8 12h8M8 16h5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <span>{zining ? "pressing…" : "zine card"}</span>
+              </button>
+            {/if}
 
-          {#if hero.kind === "binary" && visionBlobSafe(hero)}
-            <button
-              class="reroll-sm"
-              on:click={() =>
-                downloadBlob(
-                  hero.visionBlob,
-                  hero.name.replace(/\.[^.]+$/, "") + ".bytevision.png",
-                )}
-              title="save the raw byte-vision glitch bitmap"
-            >
-              🖼️ save vision
-            </button>
-          {/if}
+            {#if hero.kind === "binary" && visionBlobSafe(hero)}
+              <button
+                type="button"
+                class="action-pill"
+                on:click={() =>
+                  downloadBlob(
+                    hero.visionBlob,
+                    hero.name.replace(/\.[^.]+$/, "") + ".bytevision.png",
+                  )}
+                title="save the raw byte-vision glitch bitmap"
+              >
+                <span>save vision</span>
+              </button>
+            {/if}
 
-          <button
-            class="reroll-sm"
-            on:click={reroll}
-            disabled={phase === "busy"}
-            title="same file, fresh recipe">🎲 re-curse</button
-          >
-          <button
-            class="dl"
-            on:click={() => downloadBlob(hero.blob, hero.name)}
-          >
-            💾 keep it
-          </button>
+            <button
+              type="button"
+              class="action-pill action-recurse"
+              on:click={reroll}
+              disabled={!lastFiles || phase === "busy"}
+              title="same file, fresh recipe"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <path
+                  d="M21 12a9 9 0 1 1-2.64-6.36L21 8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M21 3v5h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>re-curse</span>
+            </button>
+
+            <button
+              type="button"
+              class="dl"
+              on:click={() => downloadBlob(hero.blob, hero.name)}
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                <path
+                  d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>keep it</span>
+            </button>
+          </div>
         </div>
 
         {#if loopUrl}
           <div class="transmute-card">
             <div class="transmute-head">
-              <span class="heard-label">🎞️ animated glitch-loop (.webm)</span>
+              <span class="heard-label">animated glitch-loop (.webm)</span>
               {#if loopBlob}
                 <button
-                  class="reroll-sm"
+                  type="button"
+                  class="action-pill"
                   on:click={() =>
                     downloadBlob(
                       loopBlob,
                       hero.name.replace(/\.[^.]+$/, "") + ".loop.webm",
-                    )}>💾 save loop</button
+                    )}>save loop</button
                 >
               {/if}
             </div>
@@ -906,16 +1228,17 @@
           <div class="transmute-card">
             <div class="transmute-head">
               <span class="heard-label"
-                >🖼️ pressed zine / terminal artifact (.png)</span
+                >pressed zine / terminal artifact (.png)</span
               >
               {#if zineBlob}
                 <button
-                  class="reroll-sm"
+                  type="button"
+                  class="action-pill"
                   on:click={() =>
                     downloadBlob(
                       zineBlob,
                       hero.name.replace(/\.[^.]+$/, "") + ".zine.png",
-                    )}>💾 save card</button
+                    )}>save card</button
                 >
               {/if}
             </div>
@@ -931,16 +1254,17 @@
           <div class="transmute-card">
             <div class="transmute-head">
               <span class="heard-label"
-                >🔮 aphex spectrogram — play to watch the sound paint the image</span
+                >aphex spectrogram — play to watch sound paint the image</span
               >
               {#if heardBlob}
                 <button
-                  class="reroll-sm"
+                  type="button"
+                  class="action-pill"
                   on:click={() =>
                     downloadBlob(
                       heardBlob,
                       hero.name.replace(/\.[^.]+$/, "") + ".sonified.wav",
-                    )}>💾 save wav</button
+                    )}>save wav</button
                 >
               {/if}
             </div>
@@ -950,41 +1274,57 @@
           </div>
         {/if}
       </div>
-
-      <!-- Earlier rolls in this session — click to restore to stage & compare! -->
-      {#if results.length > 1}
-        <ul class="prev-strip" aria-label="Previous rolls in this session">
-          {#each results.slice(1, 8) as r, idx}
-            <li>
-              <button
-                class="prev-chip"
-                on:click={() => promoteResult(idx + 1)}
-                title="Bring '{r.note || r.kind}' back on stage"
-              >
-                ↺ {r.note || r.kind}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
     {/if}
 
     {#if $history.length}
       <details class="history">
         <summary>
-          <span>Recent ({$history.length})</span>
+          <span class="history-title">
+            <span class="history-caret" aria-hidden="true">▸</span>
+            <span>Recent ({$history.length})</span>
+            <span class="history-sub">click any row to restore</span>
+          </span>
           <button
+            type="button"
             class="clear"
             on:click|preventDefault|stopPropagation={clearHistory}>clear</button
           >
         </summary>
         <ul>
-          {#each $history as h}
+          {#each $history as h, idx (h.id || `${h.at}-${idx}`)}
             <li>
-              <span class="h-name" title={h.name}>{h.name}</span>
-              <span class="h-stat">
-                <span class="h-pct">{h.note}</span>
-              </span>
+              <button
+                type="button"
+                class="h-row"
+                class:active={Boolean(h.id && hero?.historyId === h.id)}
+                class:legacy={!h.restorable}
+                disabled={restoringId === h.id}
+                on:click={() => restoreRecent(h)}
+                title={h.restorable
+                  ? `Restore ${h.name} (${h.note})`
+                  : "Metadata from an earlier session"}
+              >
+                {#if h.thumb}
+                  <img class="h-thumb" src={h.thumb} alt="" aria-hidden="true" />
+                {:else}
+                  <span class="h-kind">{kindBadge(h.kind)}</span>
+                {/if}
+                <span class="h-main">
+                  <span class="h-name">{h.name}</span>
+                  <span class="h-note">{h.note}</span>
+                </span>
+                <span class="h-action">
+                  {#if h.id && hero?.historyId === h.id}
+                    <span class="h-badge on-stage">on stage</span>
+                  {:else if restoringId === h.id}
+                    <span class="h-badge">loading…</span>
+                  {:else if h.restorable}
+                    <span class="h-badge restore-cue">↺ restore</span>
+                  {:else}
+                    <span class="h-badge archived">old</span>
+                  {/if}
+                </span>
+              </button>
             </li>
           {/each}
         </ul>
@@ -1145,25 +1485,6 @@
       clip-path: polygon(0 0, 100% 0, 100% 58%, 0 60%);
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .ab-echo {
-      animation: none;
-      opacity: 0.18;
-    }
-    .mascot-slot.drag-hover {
-      transform: none;
-      transition: none;
-    }
-    .mascot-slot.drag-hover :global(.mascot-svg) {
-      animation: none;
-      filter: drop-shadow(-3px 0 0 rgba(0, 255, 255, 0.35))
-        drop-shadow(3px 0 0 rgba(255, 0, 255, 0.35));
-    }
-    .mascot-slot.drag-hover::after {
-      animation: none;
-      opacity: 0.5;
-    }
-  }
 
   .mascot-slot.glitchy :global(.mascot-container) {
     position: relative;
@@ -1217,26 +1538,21 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .mascot-slot.glitchy :global(.mascot-svg) {
-      animation: none;
-    }
-  }
-
   .egg-bubble {
     position: absolute;
     top: -0.25rem;
     left: 50%;
     z-index: 3;
     transform: translateX(-50%);
-    padding: 0.25rem 0.6rem;
+    padding: 0.25rem 0.65rem;
     border-radius: 999px;
     background: var(--ds-bg-3, #14141c);
-    border: 2px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.4);
+    border: 2px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.45);
     box-shadow:
       0 4px 16px rgba(0, 0, 0, 0.5),
-      0 0 8px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.2);
-    font-size: 0.85rem;
+      0 0 10px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.25);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.78rem;
     font-weight: 800;
     color: var(--ds-ink, #e8e8f0);
     white-space: nowrap;
@@ -1300,41 +1616,32 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .mascot-slot.squeezing,
-    .mascot-slot.popping {
-      animation: none;
-    }
-    .control-deck:active,
-    .drop-area:active,
-    .dl:active,
-    .dl:hover {
-      transform: none;
-    }
-    .mascot-slot.squeezing :global(.mascot-svg) {
-      animation: none;
-    }
-  }
-
   /* ── Unified Control Deck ── */
   .control-deck {
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
+    gap: 0.9rem;
     padding: 1.05rem;
     border-radius: 20px;
-    border: 2px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.25);
+    border: 2px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.28);
     background:
       repeating-linear-gradient(
         0deg,
         transparent,
         transparent 2px,
-        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.015) 2px,
-        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.015) 4px
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.018) 2px,
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.018) 4px
       ),
-      rgba(8, 12, 8, 0.55);
-    backdrop-filter: blur(2px);
+      rgba(10, 12, 16, 0.68);
+    backdrop-filter: blur(4px);
+    box-shadow:
+      calc(var(--chaos-hot, 0) * -2.5px) 0 0
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), calc(var(--chaos-hot, 0) * 0.45)),
+      calc(var(--chaos-hot, 0) * 2.5px) 0 0
+        rgba(var(--ds-accent-color-rgb, 255, 0, 255), calc(var(--chaos-hot, 0) * 0.45)),
+      0 0 calc(16px + var(--chaos-hot, 0) * 24px)
+        rgba(var(--ds-accent-color-rgb, 255, 0, 255), calc(0.05 + var(--chaos-hot, 0) * 0.16));
     transition:
       border-color 0.2s ease,
       box-shadow 0.2s ease,
@@ -1344,47 +1651,191 @@
   .control-deck.drag-over {
     border-color: var(--ds-accent-color, #ff00ff);
     box-shadow:
-      inset 0 0 24px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.1),
-      0 0 20px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.25);
+      inset 0 0 28px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.14),
+      0 0 24px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.3);
   }
 
+  /* ── Media / Text Flip Header ── */
+  .deck-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+
+  .mode-flip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.26);
+    background: rgba(0, 0, 0, 0.38);
+    gap: 2px;
+  }
+
+  .mode-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    min-height: 34px;
+    padding: 0 0.85rem;
+    border-radius: 999px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: rgba(232, 232, 240, 0.68);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition:
+      background 0.16s ease,
+      color 0.16s ease,
+      border-color 0.16s ease,
+      box-shadow 0.16s ease;
+  }
+  .mode-tab:hover {
+    color: var(--ds-ink, #e8e8f0);
+  }
+  .mode-tab.on {
+    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.24);
+    border-color: var(--ds-accent-color, #ff00ff);
+    color: var(--ds-ink, #e8e8f0);
+    box-shadow: 0 0 12px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.26);
+  }
+
+  .quick-hint {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.72rem;
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.72);
+  }
+
+  /* ── Alive, Breathing Dropzone ── */
   .drop-area {
     position: relative;
     overflow: hidden;
     width: 100%;
-    min-height: 82px;
+    min-height: 124px;
+    padding: 1.35rem 1.2rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    cursor: crosshair;
-    border-radius: 12px;
-    border: 1.5px dashed rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.35);
-    background: rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+    border-radius: 14px;
+    border: 1.5px dashed rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.48);
+    background:
+      radial-gradient(
+        ellipse at 50% 50%,
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.09) 0%,
+        rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.05) 55%,
+        rgba(0, 0, 0, 0.34) 100%
+      );
+    animation: drop-breathe 4.2s ease-in-out infinite;
     transition:
       border-color 0.18s ease,
-      background 0.18s ease;
+      background 0.2s ease,
+      transform 0.16s ease,
+      box-shadow 0.2s ease;
+  }
+
+  @keyframes drop-breathe {
+    0%,
+    100% {
+      border-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.42);
+      box-shadow:
+        inset 0 0 18px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.06),
+        0 0 0 rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0);
+    }
+    50% {
+      border-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.74);
+      box-shadow:
+        inset 0 0 28px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.13),
+        0 0 18px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.12);
+    }
   }
 
   .drop-area:hover {
     border-color: var(--ds-primary-color, #00ffff);
-    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.05);
+    box-shadow:
+      inset 0 0 32px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.14),
+      0 0 20px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.16);
+    transform: translateY(-1px);
   }
 
   .control-deck.drag-over .drop-area {
-    border-color: var(--ds-accent-color, #ff00ff);
-    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.08);
-  }
-
-  .control-deck.drop-busy .drop-area {
     border-style: solid;
     border-color: var(--ds-accent-color, #ff00ff);
+    background: radial-gradient(
+      ellipse at 50% 50%,
+      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.2) 0%,
+      rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.08) 70%,
+      rgba(0, 0, 0, 0.25) 100%
+    );
+    transform: scale(1.01);
   }
 
+  .control-deck.drop-busy .drop-area,
   .control-deck.drop-done .drop-area {
     border-style: solid;
     border-color: var(--ds-accent-color, #ff00ff);
-    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.04);
+  }
+
+  /* CRT viewfinder corners */
+  .corner {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    pointer-events: none;
+    border-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.7);
+    transition:
+      transform 0.18s ease,
+      border-color 0.18s ease;
+  }
+  .corner.tl {
+    top: 8px;
+    left: 8px;
+    border-top: 2px solid;
+    border-left: 2px solid;
+  }
+  .corner.tr {
+    top: 8px;
+    right: 8px;
+    border-top: 2px solid;
+    border-right: 2px solid;
+  }
+  .corner.bl {
+    bottom: 8px;
+    left: 8px;
+    border-bottom: 2px solid;
+    border-left: 2px solid;
+  }
+  .corner.br {
+    bottom: 8px;
+    right: 8px;
+    border-bottom: 2px solid;
+    border-right: 2px solid;
+  }
+  .drop-area:hover .corner.tl,
+  .control-deck.drag-over .corner.tl {
+    transform: translate(-2px, -2px);
+    border-color: var(--ds-accent-color, #ff00ff);
+  }
+  .drop-area:hover .corner.tr,
+  .control-deck.drag-over .corner.tr {
+    transform: translate(2px, -2px);
+    border-color: var(--ds-accent-color, #ff00ff);
+  }
+  .drop-area:hover .corner.bl,
+  .control-deck.drag-over .corner.bl {
+    transform: translate(-2px, 2px);
+    border-color: var(--ds-accent-color, #ff00ff);
+  }
+  .drop-area:hover .corner.br,
+  .control-deck.drag-over .corner.br {
+    transform: translate(2px, 2px);
+    border-color: var(--ds-accent-color, #ff00ff);
   }
 
   .drop-fill {
@@ -1393,8 +1844,8 @@
     width: var(--progress, 0%);
     background: linear-gradient(
       90deg,
-      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.12),
-      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.22)
+      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.14),
+      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.26)
     );
     transition: width 0.3s ease;
     pointer-events: none;
@@ -1405,7 +1856,7 @@
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.15) 50%,
+      rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.18) 50%,
       transparent 100%
     );
     background-size: 220% 100%;
@@ -1427,88 +1878,100 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.15rem;
+    gap: 0.45rem;
     text-align: center;
     pointer-events: none;
   }
 
   .drop-text {
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    color: var(--ds-primary-color, #00ffff);
-  }
-
-  .drop-sub {
-    font-size: 0.8rem;
+    font-size: 0.96rem;
     font-weight: 800;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    color: var(--ds-accent-color, #ff00ff);
+    color: var(--ds-ink, #e8e8f0);
     text-shadow:
-      -1px 0 rgba(0, 255, 255, 0.4),
-      1px 0 rgba(255, 0, 255, 0.4);
+      calc(-1px - var(--chaos-hot, 0) * 1.5px) 0
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.65),
+      calc(1px + var(--chaos-hot, 0) * 1.5px) 0
+        rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.65);
   }
 
-  /* ── Quick Text Cut-Up Strip & Inline Workbench ── */
-  .quick-strip {
-    display: flex;
+  .drop-formats {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    justify-content: center;
     flex-wrap: wrap;
+    gap: 0.3rem;
   }
 
-  .quick-pill {
-    border-radius: 999px;
-    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.3);
-    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.06);
-    color: var(--ds-primary-color, #00ffff);
+  .fmt-tag {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 0.74rem;
-    font-weight: 700;
-    min-height: 36px;
-    padding: 0 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--ds-primary-color, #00ffff);
+    padding: 0.16rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.42);
+    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.13);
+    box-shadow: 0 0 10px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.16);
     transition:
-      background 0.15s ease,
-      border-color 0.15s ease;
+      border-color 0.18s ease,
+      background 0.18s ease,
+      color 0.18s ease;
   }
-  .quick-pill:hover,
-  .quick-pill.active {
-    border-color: var(--ds-accent-color, #ff00ff);
-    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.14);
-    color: #fff;
+  .drop-area:hover .fmt-tag,
+  .control-deck.drag-over .fmt-tag {
+    border-color: var(--ds-primary-color, #00ffff);
+    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.16);
+    color: var(--ds-ink, #e8e8f0);
+  }
+  .fmt-dot {
+    color: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.65);
+    font-weight: 800;
   }
 
-  .quick-hint {
+  .drop-cue {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.7rem;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.78);
+    color: rgba(232, 232, 240, 0.56);
+    letter-spacing: 0.03em;
   }
 
+  /* ── Text Cut-Up Workbench Face ── */
   .text-pad {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.65rem;
-    border-radius: 12px;
-    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.22);
+    gap: 0.55rem;
+    padding: 0.7rem;
+    border-radius: 14px;
+    border: 1.5px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.3);
     background: rgba(4, 6, 10, 0.65);
+    animation: deck-flip-in 0.2s ease-out;
+  }
+
+  @keyframes deck-flip-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .text-pad textarea {
     width: 100%;
-    border-radius: 8px;
-    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.22);
-    background: rgba(0, 0, 0, 0.45);
+    border-radius: 9px;
+    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.24);
+    background: rgba(0, 0, 0, 0.48);
     color: var(--ds-ink, #e8e8f0);
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 0.82rem;
-    line-height: 1.45;
-    padding: 0.55rem 0.7rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    padding: 0.6rem 0.75rem;
     resize: vertical;
   }
   .text-pad textarea:focus {
@@ -1533,30 +1996,43 @@
     font-weight: 700;
     color: var(--ds-primary-color, #00ffff);
     min-height: 38px;
-    padding: 0 0.65rem;
+    padding: 0 0.8rem;
     border-radius: 999px;
-    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.28);
-    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.06);
+    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.32);
+    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.07);
+    cursor: pointer;
+    transition:
+      filter 0.15s ease,
+      border-color 0.15s ease;
   }
   .sample-btn:hover {
-    filter: brightness(1.25);
+    filter: brightness(1.22);
+    border-color: var(--ds-primary-color, #00ffff);
   }
 
   .curse-text-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     border-radius: 999px;
     background: var(--ds-accent-color, #ff00ff);
-    color: #fff;
+    color: var(--ds-accent-ink, #0a0a0a);
     font-size: 0.8rem;
     font-weight: 800;
     min-height: 38px;
-    padding: 0 0.95rem;
-    transition: filter 0.15s ease;
+    padding: 0 1rem;
+    cursor: pointer;
+    transition:
+      filter 0.15s ease,
+      transform 0.12s ease;
   }
   .curse-text-btn:hover:not(:disabled) {
     filter: brightness(1.15);
+    transform: translateY(-1px);
   }
   .curse-text-btn:disabled {
     opacity: 0.4;
+    cursor: default;
   }
 
   /* ── Channel Pills & Seed-Locked Chaos Dial ── */
@@ -1564,19 +2040,20 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.38rem;
-    padding-bottom: 0.15rem;
+    padding-bottom: 0.2rem;
   }
 
   .channel-pill {
     border-radius: 999px;
-    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.25);
+    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.26);
     background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.05);
-    color: rgba(var(--ds-ink-rgb, 232, 232, 240), 0.78);
+    color: rgba(232, 232, 240, 0.78);
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 700;
     min-height: 36px;
-    padding: 0 0.68rem;
+    padding: 0 0.74rem;
+    cursor: pointer;
     transition:
       border-color 0.14s ease,
       background 0.14s ease,
@@ -1584,14 +2061,14 @@
       transform 0.12s ease;
   }
   .channel-pill:hover {
-    border-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.55);
-    color: #fff;
+    border-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.6);
+    color: var(--ds-ink, #e8e8f0);
   }
   .channel-pill.on {
     border-color: var(--ds-accent-color, #ff00ff);
     background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.22);
-    color: #fff;
-    box-shadow: 0 0 12px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.25);
+    color: var(--ds-ink, #e8e8f0);
+    box-shadow: 0 0 12px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.26);
   }
 
   .chaos-controls {
@@ -1600,12 +2077,38 @@
     gap: 0.5rem;
   }
 
+  .chaos-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
   .chaos-label {
     font-size: 0.76rem;
     letter-spacing: 0.02em;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.82);
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.84);
     font-weight: 600;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  .chaos-max.hot {
+    color: var(--ds-accent-color, #ff00ff);
+    font-weight: 800;
+    text-shadow: 0 0 10px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.6);
+  }
+
+  .chaos-readout {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.85);
+    min-width: 2.5rem;
+    text-align: right;
+  }
+  .chaos-readout.hot {
+    color: var(--ds-accent-color, #ff00ff);
+    text-shadow: 0 0 8px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.55);
   }
 
   .chaos-controls input[type="range"] {
@@ -1617,12 +2120,14 @@
   .chaos-row {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
     gap: 0.6rem;
   }
 
   .chaos-meter {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 1.05rem;
+    font-size: 1.02rem;
     letter-spacing: 0.12em;
     line-height: 1;
     color: color-mix(
@@ -1631,63 +2136,40 @@
       var(--ds-accent-color, #ff00ff)
     );
     text-shadow:
-      -1px 0 rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.5),
-      1px 0 rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.45),
+      calc(-1px - var(--chaos-hot, 0) * 1.5px) 0
+        rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.55),
+      calc(1px + var(--chaos-hot, 0) * 1.5px) 0
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.5),
       0 0 8px rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.3);
     user-select: none;
   }
 
-  .reroll {
-    border-radius: 999px;
-    background: var(--ds-accent-color, #ff00ff);
-    color: #fff;
-    min-height: 40px;
-    padding: 0 1rem;
-    font-size: 0.85rem;
-    font-weight: 800;
-    transition:
-      transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
-      filter 0.15s ease;
-  }
-
-  .reroll:hover:not(:disabled) {
-    transform: translateY(-1px);
-    filter: brightness(1.12);
-  }
-
-  .reroll:active:not(:disabled) {
-    transform: scale(0.94);
-  }
-
-  .reroll:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  .omen {
+  .omen,
+  .curve-badge {
     margin: 0;
-    font-size: 0.8rem;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.74rem;
     letter-spacing: 0.02em;
-    color: var(--ds-primary-color, #00ffff);
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.85);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .drop-fill.indeterminate {
-      animation: none;
-    }
-  }
-
-  /* ── THE CURSED ONE — hero stage ── */
+  /* ── THE CURSED ONE — hero stage & unified action bar ── */
   .cursed {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.8rem;
     border-radius: 20px;
-    border: 2px solid rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.35);
+    border: 2px solid rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.38);
     background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.05);
-    padding: 0.85rem;
-    box-shadow: 0 0 30px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.08);
+    padding: 0.9rem;
+    box-shadow:
+      calc(var(--chaos-hot, 0) * -2px) 0 0
+        rgba(var(--ds-primary-color-rgb, 0, 255, 255), calc(var(--chaos-hot, 0) * 0.4)),
+      calc(var(--chaos-hot, 0) * 2px) 0 0
+        rgba(var(--ds-accent-color-rgb, 255, 0, 255), calc(var(--chaos-hot, 0) * 0.4)),
+      0 0 30px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.1);
   }
+
   .cursed-stage {
     display: flex;
     align-items: center;
@@ -1721,21 +2203,22 @@
   .cursed-text {
     margin: 0;
     width: 100%;
-    max-height: 380px;
+    max-height: 400px;
     overflow: auto;
-    padding: 1.1rem;
+    padding: 1.3rem 1.15rem;
     white-space: pre-wrap;
     word-break: break-word;
-    line-height: 1.68;
+    line-height: 1.72;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.88rem;
     color: var(--ds-ink, #e8e8f0);
   }
   .cursed-text.box-art {
-    line-height: 1.25;
+    line-height: 1.32;
     white-space: pre;
     overflow-x: auto;
     text-align: center;
+    font-size: clamp(0.68rem, 1.8vw, 0.86rem);
   }
   .binary-vision {
     display: flex;
@@ -1753,61 +2236,114 @@
     margin: 0;
     padding: 1.5rem 1rem;
     text-align: center;
-    color: #9a93b5;
+    color: #a59eb8;
     font-size: 0.9rem;
   }
+
   .cursed-bar {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+  @media (min-width: 640px) {
+    .cursed-bar {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+  .cursed-id {
+    min-width: 0;
+    flex: 1;
   }
   .cursed-name {
     color: var(--ds-ink, #e8e8f0);
     font-size: 0.9rem;
+    margin: 0;
   }
   .cursed-meta {
     font-size: 0.78rem;
-    color: #9a93b5;
-    margin: 0;
+    color: #a59eb8;
+    margin: 0.1rem 0 0;
   }
-  .reroll-sm {
+  .cursed-recipe {
+    color: var(--ds-accent-color, #ff00ff);
+    font-weight: 700;
+  }
+
+  .cursed-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .action-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.36rem;
     flex-shrink: 0;
     border-radius: 999px;
-    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.12);
+    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.1);
     color: var(--ds-primary-color, #00ffff);
-    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.35);
-    min-height: 44px;
-    padding: 0 0.82rem;
-    font-size: 0.78rem;
+    border: 1.5px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.35);
+    min-height: 40px;
+    padding: 0 0.85rem;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.76rem;
     font-weight: 800;
+    cursor: pointer;
     transition:
       transform 0.12s ease,
-      filter 0.15s ease;
+      filter 0.15s ease,
+      border-color 0.15s ease,
+      background 0.15s ease;
   }
-  .reroll-sm:hover:not(:disabled) {
-    filter: brightness(1.3);
+  .action-pill:hover:not(:disabled) {
+    filter: brightness(1.22);
+    border-color: var(--ds-primary-color, #00ffff);
     transform: translateY(-1px);
   }
-  .reroll-sm:disabled {
+  .action-pill:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .action-pill:disabled {
     opacity: 0.4;
+    cursor: default;
+  }
+
+  .action-recurse {
+    border-color: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.5);
+    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.14);
+    color: var(--ds-ink, #e8e8f0);
+  }
+  .action-recurse:hover:not(:disabled) {
+    border-color: var(--ds-accent-color, #ff00ff);
+    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.24);
   }
 
   .dl {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
     flex-shrink: 0;
     border-radius: 999px;
     background: var(--ds-accent-color, #ff00ff);
-    min-height: 44px;
-    padding: 0 1rem;
-    font-size: 0.85rem;
+    border: 1.5px solid var(--ds-accent-color, #ff00ff);
+    min-height: 40px;
+    padding: 0 1.05rem;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.8rem;
     font-weight: 800;
-    color: #fff;
+    color: var(--ds-accent-ink, #0a0a0a);
+    cursor: pointer;
+    box-shadow: 0 0 14px rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.28);
     transition:
       filter 0.15s ease,
       transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   .dl:hover {
-    filter: brightness(1.15);
+    filter: brightness(1.14);
     transform: translateY(-1px);
   }
   .dl:active {
@@ -1831,37 +2367,13 @@
     flex-wrap: wrap;
   }
   .heard-label {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.76rem;
     font-weight: 700;
     color: var(--ds-primary-color, #00ffff);
     letter-spacing: 0.02em;
   }
 
-  .prev-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    width: 100%;
-  }
-  .prev-chip {
-    border-radius: 999px;
-    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.25);
-    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.05);
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.65);
-    min-height: 40px;
-    padding: 0 0.75rem;
-    font-size: 0.72rem;
-    font-weight: 700;
-    transition:
-      filter 0.15s ease,
-      transform 0.12s ease,
-      color 0.15s ease;
-  }
-  .prev-chip:hover {
-    filter: brightness(1.4);
-    color: var(--ds-primary-color, #00ffff);
-    transform: translateY(-1px);
-  }
   .sr-only {
     position: absolute;
     width: 1px;
@@ -1874,9 +2386,14 @@
     border: 0;
   }
 
+  /* ── Expandable Recent Drawer (Click-to-Restore) ── */
   .history {
     width: 100%;
     font-size: 0.85rem;
+    border-radius: 16px;
+    border: 1.5px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.18);
+    background: rgba(10, 12, 16, 0.5);
+    padding: 0.25rem 0.75rem;
   }
   .history summary {
     display: flex;
@@ -1884,8 +2401,8 @@
     justify-content: space-between;
     cursor: pointer;
     list-style: none;
-    padding: 0.5rem 0.25rem;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.78);
+    padding: 0.55rem 0.15rem;
+    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.84);
     font-weight: 700;
     user-select: none;
     transition: color 0.15s ease;
@@ -1896,11 +2413,36 @@
   .history summary::-webkit-details-marker {
     display: none;
   }
+  .history-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.8rem;
+  }
+  .history-caret {
+    display: inline-block;
+    transition: transform 0.16s ease;
+  }
+  .history[open] .history-caret {
+    transform: rotate(90deg);
+  }
+  .history-sub {
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: rgba(232, 232, 240, 0.48);
+    display: none;
+  }
+  .history[open] .history-sub {
+    display: inline;
+  }
   .history .clear {
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
     color: var(--ds-accent-color, #ff00ff);
     text-decoration: underline;
+    cursor: pointer;
     transition: filter 0.15s ease;
   }
   .history .clear:hover {
@@ -1909,29 +2451,114 @@
   .history ul {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.25rem 0;
+    gap: 0.32rem;
+    padding: 0.3rem 0 0.55rem;
+    max-height: 320px;
+    overflow-y: auto;
   }
   .history li {
+    list-style: none;
+  }
+
+  .h-row {
+    width: 100%;
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.78);
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 11px;
+    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.14);
+    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.03);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 0.14s ease,
+      background 0.14s ease,
+      transform 0.12s ease;
+  }
+  .h-row:hover:not(:disabled) {
+    border-color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.52);
+    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.09);
+    transform: translateX(2px);
+  }
+  .h-row.active {
+    border-color: var(--ds-accent-color, #ff00ff);
+    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.12);
+  }
+  .h-row.legacy {
+    opacity: 0.62;
+  }
+
+  .h-thumb {
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.3);
+    background: #060608;
+  }
+  .h-kind {
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--ds-primary-color, #00ffff);
+    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.3);
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .h-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    gap: 0.08rem;
   }
   .h-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    flex: 1;
-  }
-  .h-stat {
-    flex-shrink: 0;
-    color: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.82);
-  }
-  .h-pct {
     font-weight: 700;
-    color: rgba(57, 255, 20, 0.9);
+    font-size: 0.8rem;
+    color: var(--ds-ink, #e8e8f0);
+  }
+  .h-note {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.7rem;
+    color: rgba(57, 255, 20, 0.86);
+  }
+  .h-action {
+    flex-shrink: 0;
+  }
+  .h-badge {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.28);
+    color: var(--ds-primary-color, #00ffff);
+    background: rgba(var(--ds-primary-color-rgb, 0, 255, 255), 0.07);
+  }
+  .h-badge.on-stage {
+    border-color: var(--ds-accent-color, #ff00ff);
+    color: var(--ds-ink, #e8e8f0);
+    background: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.25);
+  }
+  .h-badge.archived {
+    border-color: rgba(232, 232, 240, 0.2);
+    color: rgba(232, 232, 240, 0.48);
+    background: transparent;
   }
 
   .error-box {
@@ -1945,40 +2572,114 @@
     color: #f59eb0;
   }
 
+  /* ── Self-Glitching UI (scales subtly with chaos slider, calm at low values) ── */
   .app-chaos-container {
-    filter: hue-rotate(calc(var(--chaos, 0) * 12deg))
-      contrast(calc(1 + var(--chaos, 0) * 0.1));
-    transition: filter 0.1s ease;
-    animation: ui-jitter calc(12s - var(--chaos, 0) * 11s) steps(1) infinite;
-    will-change: transform, filter;
+    filter: hue-rotate(calc(var(--chaos-hot, 0) * 14deg))
+      contrast(calc(1 + var(--chaos-hot, 0) * 0.1))
+      saturate(calc(1 + var(--chaos-hot, 0) * 0.18));
+    transition: filter 0.14s ease;
   }
 
-  @keyframes ui-jitter {
+  .title-glitch-wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .app-chaos-container[data-chaos-tier="warm"] .title-glitch-wrap {
+    filter: drop-shadow(calc(var(--chaos-hot, 0) * -2px) 0 0 rgba(0, 255, 255, 0.35))
+      drop-shadow(calc(var(--chaos-hot, 0) * 2px) 0 0 rgba(255, 0, 255, 0.35));
+  }
+
+  .app-chaos-container[data-chaos-tier="wild"] {
+    animation: ui-jitter-wild 4.8s steps(1) infinite;
+  }
+  .app-chaos-container[data-chaos-tier="wild"] .title-glitch-wrap {
+    filter: drop-shadow(-2.5px 0 0 rgba(0, 255, 255, 0.55))
+      drop-shadow(2.5px 0 0 rgba(255, 0, 255, 0.55));
+  }
+
+  .app-chaos-container[data-chaos-tier="annihilate"] {
+    animation: ui-jitter-max 2.1s steps(1) infinite;
+  }
+  .app-chaos-container[data-chaos-tier="annihilate"] .title-glitch-wrap {
+    filter: drop-shadow(-4px 0 0 rgba(0, 255, 255, 0.75))
+      drop-shadow(4px 0 0 rgba(255, 0, 255, 0.75));
+  }
+  .app-chaos-container[data-chaos-tier="annihilate"] .control-deck {
+    border-color: rgba(var(--ds-accent-color-rgb, 255, 0, 255), 0.72);
+  }
+
+  @keyframes ui-jitter-wild {
     0%,
-    94%,
+    93%,
     100% {
       transform: none;
     }
     95% {
-      transform: translate(
-          calc(var(--chaos, 0) * 2px),
-          calc(var(--chaos, 0) * -1px)
-        )
-        skewX(calc(var(--chaos, 0) * 0.4deg));
+      transform: translate(1.5px, -0.5px) skewX(0.25deg);
     }
     97% {
-      transform: translate(
-          calc(var(--chaos, 0) * -2px),
-          calc(var(--chaos, 0) * 1px)
-        )
-        skewX(calc(var(--chaos, 0) * -0.4deg));
+      transform: translate(-1.5px, 0.5px) skewX(-0.25deg);
+    }
+  }
+
+  @keyframes ui-jitter-max {
+    0%,
+    84%,
+    100% {
+      transform: none;
+    }
+    86% {
+      transform: translate(2.5px, -1px) skewX(0.45deg);
+    }
+    88% {
+      transform: translate(-2.5px, 1px) skewX(-0.45deg);
+    }
+    90% {
+      transform: translate(1px, 0) skewX(0.2deg);
+    }
+    92% {
+      transform: none;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .app-chaos-container {
+    .ab-echo {
       animation: none;
-      filter: none;
+      opacity: 0.18;
+    }
+    .mascot-slot.drag-hover {
+      transform: none;
+      transition: none;
+    }
+    .mascot-slot.drag-hover :global(.mascot-svg),
+    .mascot-slot.glitchy :global(.mascot-svg),
+    .mascot-slot.squeezing,
+    .mascot-slot.popping,
+    .drop-area,
+    .drop-fill.indeterminate,
+    .text-pad,
+    .app-chaos-container {
+      animation: none !important;
+      transform: none !important;
+    }
+    .app-chaos-container {
+      filter: none !important;
+    }
+    .title-glitch-wrap {
+      filter: none !important;
+    }
+    .mascot-slot.drag-hover::after {
+      animation: none;
+      opacity: 0.5;
+    }
+    .drop-area:hover,
+    .action-pill:hover,
+    .dl:hover,
+    .h-row:hover {
+      transform: none;
     }
   }
 </style>

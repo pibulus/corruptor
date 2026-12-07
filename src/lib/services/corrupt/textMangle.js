@@ -8,11 +8,11 @@
 import { forkRng } from "./entropy.js";
 
 export const TEXT_CHANNELS = [
-  { id: "wild", label: "🌀 wild" },
-  { id: "cutup", label: "✂️ cut-up" },
+  { id: "wild", label: "◎ wild" },
+  { id: "cutup", label: "✂ cut-up" },
   { id: "redacted", label: "█ redacted" },
   { id: "occult", label: "⛧ grimoire" },
-  { id: "intercept", label: "📻 shortwave" },
+  { id: "intercept", label: "≋ shortwave" },
 ];
 
 // ── 1. WILLIAM S. BURROUGHS SCISSOR & TAPE CUT-UP ──────────────────
@@ -356,28 +356,49 @@ const RUNE_HEADERS = [
   "C H A N N E L   O P E N",
 ];
 
+function charsOf(s) {
+  return Array.from(String(s).replace(/[\r\t]/g, " "));
+}
+
+function sliceCols(s, max) {
+  const arr = charsOf(s);
+  return arr.length <= max ? arr.join("") : arr.slice(0, max).join("");
+}
+
+function padCols(s, width) {
+  const arr = charsOf(s);
+  if (arr.length >= width) return arr.slice(0, width).join("");
+  return arr.join("") + " ".repeat(width - arr.length);
+}
+
 function centerPad(s, width) {
-  const str = String(s);
-  if (str.length >= width) return str.slice(0, width);
-  const pad = width - str.length;
+  const arr = charsOf(s);
+  if (arr.length >= width) return arr.slice(0, width).join("");
+  const pad = width - arr.length;
   const left = Math.floor(pad / 2);
-  return " ".repeat(left) + str + " ".repeat(pad - left);
+  return " ".repeat(left) + arr.join("") + " ".repeat(pad - left);
 }
 
 function grimoireSigil(raw, chaos, rnd) {
-  const strips = sliceIntoPaperStrips(raw, chaos, rnd);
+  const safeChaos = Math.max(0, Math.min(1, Number.isFinite(chaos) ? chaos : 0.4));
+  const strips = sliceIntoPaperStrips(raw, safeChaos, rnd);
   // Shuffle strips
   for (let i = strips.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [strips[i], strips[j]] = [strips[j], strips[i]];
   }
   const words = strips.join(" ").split(/\s+/).filter(Boolean);
-  if (words.length < 2) return raw;
+  if (words.length === 0) return raw;
 
   const mark = SIGIL_MARKS[Math.floor(rnd() * SIGIL_MARKS.length)];
-  const width = 48;
+  const mark2 = SIGIL_MARKS[Math.floor(rnd() * SIGIL_MARKS.length)];
+  // 47 cols guarantees exact symmetry across all 3 stages:
+  // Stage 1: 1 + 1 + 43 + 1 + 1 = 47
+  // Stage 2: 1 + 1 + 1 + 41 + 1 + 1 + 1 = 47
+  // Stage 3: 1 + 1 + 20 + 1 + 1 + 1 + 20 + 1 + 1 = 47
+  const width = 47;
 
-  if (chaos < 0.36) {
+  if (safeChaos < 0.36) {
     // Stage 1: Whisper Incantation — centered verses with occult glyphs
     const lines = [centerPad(`${mark}   ${mark}   ${mark}`, width), ""];
     let idx = 0;
@@ -386,11 +407,11 @@ function grimoireSigil(raw, chaos, rnd) {
       const rowCap = 24 + Math.floor(rnd() * 14);
       while (
         idx < words.length &&
-        row.length + words[idx].length + 1 <= rowCap
+        charsOf(row).length + charsOf(words[idx]).length + (row ? 1 : 0) <= rowCap
       ) {
         row += (row ? " " : "") + words[idx++];
       }
-      if (!row && idx < words.length) row = words[idx++].slice(0, rowCap);
+      if (!row && idx < words.length) row = sliceCols(words[idx++], rowCap);
       const edge = rnd() < 0.3 ? mark : " ";
       lines.push(`${edge} ${centerPad(row, width - 4)} ${edge}`);
     }
@@ -398,7 +419,7 @@ function grimoireSigil(raw, chaos, rnd) {
     return lines.join("\n");
   }
 
-  if (chaos < 0.72) {
+  if (safeChaos < 0.72) {
     // Stage 2: Diamond Talisman Box
     const box = BOX_SINGLE;
     const inner = width - 4;
@@ -414,11 +435,11 @@ function grimoireSigil(raw, chaos, rnd) {
       let chunk = "";
       while (
         idx < words.length &&
-        chunk.length + words[idx].length + 1 <= span
+        charsOf(chunk).length + charsOf(words[idx]).length + (chunk ? 1 : 0) <= span
       ) {
         chunk += (chunk ? " " : "") + words[idx++];
       }
-      if (!chunk && idx < words.length) chunk = words[idx++].slice(0, span);
+      if (!chunk && idx < words.length) chunk = sliceCols(words[idx++], span);
       if (!chunk && idx >= words.length) {
         chunk = r === rows - 1 ? `${mark} ${mark}` : words[r % words.length];
       }
@@ -430,47 +451,70 @@ function grimoireSigil(raw, chaos, rnd) {
     return lines.join("\n");
   }
 
-  // Stage 3: Twin-Pillar Grimoire Ritual
+  // Stage 3: Twin-Pillar Grimoire Ritual (escalates with altar seal at max chaos)
   const box = BOX_DOUBLE;
   const header = RUNE_HEADERS[Math.floor(rnd() * RUNE_HEADERS.length)];
-  const colW = Math.floor((width - 7) / 2);
+  const colW = Math.floor((width - 7) / 2); // 20
   const leftPool = [];
   const rightPool = [];
-  words.forEach((w, i) => (i % 2 === 0 ? leftPool.push(w) : rightPool.push(w)));
+  if (words.length === 1) {
+    leftPool.push(words[0]);
+    rightPool.push(words[0].split("").reverse().join(""));
+  } else {
+    words.forEach((w, i) => (i % 2 === 0 ? leftPool.push(w) : rightPool.push(w)));
+  }
 
   const lines = [
     centerPad(`${mark} ${header} ${mark}`, width),
     `${box.tl}${box.h.repeat(width - 2)}${box.tr}`,
   ];
 
+  const isMaxChaos = safeChaos >= 0.85;
   let li = 0;
   let ri = 0;
   let guard = 0;
-  while ((li < leftPool.length || ri < rightPool.length) && guard++ < 24) {
+  while ((li < leftPool.length || ri < rightPool.length) && guard++ < 22) {
     let lStr = "";
     let rStr = "";
     while (
       li < leftPool.length &&
-      lStr.length + leftPool[li].length + 1 <= colW
+      charsOf(lStr).length + charsOf(leftPool[li]).length + (lStr ? 1 : 0) <= colW
     ) {
       lStr += (lStr ? " " : "") + leftPool[li++];
     }
-    if (!lStr && li < leftPool.length) lStr = leftPool[li++].slice(0, colW);
+    if (!lStr && li < leftPool.length) lStr = sliceCols(leftPool[li++], colW);
 
     while (
       ri < rightPool.length &&
-      rStr.length + rightPool[ri].length + 1 <= colW
+      charsOf(rStr).length + charsOf(rightPool[ri]).length + (rStr ? 1 : 0) <= colW
     ) {
       rStr += (rStr ? " " : "") + rightPool[ri++];
     }
-    if (!rStr && ri < rightPool.length) rStr = rightPool[ri++].slice(0, colW);
+    if (!rStr && ri < rightPool.length) rStr = sliceCols(rightPool[ri++], colW);
+
+    if (isMaxChaos && !lStr && words.length > 0) {
+      lStr = sliceCols(`${mark} ${words[guard % words.length]}`, colW);
+    }
+    if (isMaxChaos && !rStr && words.length > 0) {
+      rStr = sliceCols(`${words[(guard + 1) % words.length]} ${mark2}`, colW);
+    }
 
     const gutter =
-      rnd() < 0.35 ? SIGIL_MARKS[Math.floor(rnd() * SIGIL_MARKS.length)] : "│";
+      rnd() < (isMaxChaos ? 0.55 : 0.35)
+        ? SIGIL_MARKS[Math.floor(rnd() * SIGIL_MARKS.length)]
+        : "│";
     lines.push(
-      `${box.v} ${lStr.padEnd(colW)} ${gutter} ${rStr.padEnd(colW)} ${box.v}`,
+      `${box.v} ${padCols(lStr, colW)} ${gutter} ${padCols(rStr, colW)} ${box.v}`,
     );
   }
+
+  if (isMaxChaos) {
+    const halfBar = box.h.repeat(colW + 2);
+    lines.push(`╠${halfBar}╬${halfBar}╣`);
+    const seal = `${mark}  ${mark2}  A N N I H I L A T I O N  ${mark2}  ${mark}`;
+    lines.push(`${box.v} ${centerPad(seal, width - 4)} ${box.v}`);
+  }
+
   lines.push(`${box.bl}${box.h.repeat(width - 2)}${box.br}`);
   return lines.join("\n");
 }
@@ -694,8 +738,9 @@ const ZALGO_DOWN = [
 const ZALGO_MID = ["̴", "̵", "̶", "̡", "̢", "̧", "̨"];
 
 function hauntedZalgo(raw, chaos, rnd) {
-  const maxMarks = 1 + Math.round(Math.pow(chaos, 1.55) * 10);
-  const charOdds = 0.2 + chaos * 0.78;
+  const safeChaos = Math.max(0, Math.min(1, Number.isFinite(chaos) ? chaos : 0.4));
+  const maxMarks = 1 + Math.round(Math.pow(safeChaos, 1.45) * 6);
+  const charOdds = 0.2 + safeChaos * 0.72;
   let out = "";
   for (const ch of raw) {
     out += ch;
@@ -727,7 +772,7 @@ const PRESET_MAP = {
 const CHANNEL_POOLS = {
   cutup: ["burroughs", "foldIn", "ransom", "phantom"],
   redacted: ["blackout", "ergodic"],
-  occult: ["sigil", "zalgo", "typewriter"],
+  occult: ["sigil", "sigil", "sigil", "zalgo"],
   intercept: ["shortwave", "typewriter", "phantom"],
 };
 // Weight Burroughs & Fold-In generously in wild mode!
